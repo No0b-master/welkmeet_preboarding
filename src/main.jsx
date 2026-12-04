@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { WelkButton, WelkDropDown, WelkInput } from '@welkui/react';
@@ -110,7 +110,7 @@ function SignupForm() {
       <WelkButton className="submit-button" type="submit" disabled={status === 'loading'}>
         {status === 'loading' ? 'Adding you...' : 'Count me in'} <span aria-hidden="true">↗</span>
       </WelkButton>
-      <p className="form-note">By joining, you agree to our <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms</a>.</p>
+      <p className="form-note">By joining, you agree to our <a href="#privacy">Privacy Policy</a> and <a href="#terms">Terms</a>.</p>
     </form>
   );
 }
@@ -118,10 +118,10 @@ function SignupForm() {
 function Header({ legal = false }) {
   return (
     <header className={legal ? 'site-header legal-header' : 'site-header'}>
-      <a className="brand" href="/" aria-label={`${appName} home`}><img src={logo} alt="" /><span className="brand-name">{appName}<span>.</span></span></a>
+      <a className="brand" href={import.meta.env.BASE_URL} aria-label={`${appName} home`}><img src={logo} alt="" /><span className="brand-name">{appName}<span>.</span></span></a>
       <div className="header-right">
         <span className="header-location"><span className="uae-flag" role="img" aria-label="UAE flag" /> <span className="location-text">MADE FOR THE UAE</span></span>
-        {legal ? <a className="header-link" href="/">Back home <span aria-hidden="true">↗</span></a> : <WelkButton onClick={scrollToSignup}>Join <span aria-hidden="true">↗</span></WelkButton>}
+        {legal ? <a className="header-link" href={import.meta.env.BASE_URL}>Back home <span aria-hidden="true">↗</span></a> : <WelkButton onClick={scrollToSignup}>Join <span aria-hidden="true">↗</span></WelkButton>}
       </div>
     </header>
   );
@@ -130,9 +130,9 @@ function Header({ legal = false }) {
 function Footer() {
   return (
     <footer className="footer">
-      <a className="brand footer-brand" href="/" aria-label={`${appName} home`}><img src={logo} alt="" /><span className="brand-name">{appName}<span>.</span></span></a>
+      <a className="brand footer-brand" href={import.meta.env.BASE_URL} aria-label={`${appName} home`}><img src={logo} alt="" /><span className="brand-name">{appName}<span>.</span></span></a>
       <p>More life. More people. More stories.</p>
-      <div className="footer-links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><span>Made for the UAE</span></div>
+      <div className="footer-links"><a href="#privacy">Privacy</a><a href="#terms">Terms</a><span>Made for the UAE</span></div>
     </footer>
   );
 }
@@ -198,5 +198,19 @@ function LegalPage({ type }) {
   return <><Header legal /><main className="legal-page section-wrap"><p className="eyebrow">{appName.toUpperCase()} / {privacy ? 'PRIVACY' : 'TERMS'}</p><h1>{privacy ? 'Privacy Policy' : 'Terms & Conditions'}</h1>{privacy ? <><p>When you join the early list, we collect your name, email address, and place so we can manage the list and contact you about {appName}.</p><p>These details are stored with Supabase, our database provider. Please do not submit information about someone else without their permission.</p><p>To request access to or deletion of your information, contact the {appName} team through the channel provided when the service launches.</p></> : <><p>{appName} is in pre-launch. Joining the early list does not guarantee access or a launch date.</p><p>Please provide accurate information and use this website lawfully. The service and its features may change as we build.</p><p>These terms may be updated as {appName} develops.</p></>}<p className="legal-updated">Last updated: December 2026</p></main><Footer /></>;
 }
 
-const path = window.location.pathname.replace(/\/$/, '');
-createRoot(document.getElementById('root')).render(path === '/privacy' || path === '/terms' ? <LegalPage type={path.slice(1)} /> : <LandingPage />);
+function App() {
+  const [page, setPage] = useState(() => window.location.hash.slice(1));
+
+  useEffect(() => {
+    function updatePage() {
+      setPage(window.location.hash.slice(1));
+      window.scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', updatePage);
+    return () => window.removeEventListener('hashchange', updatePage);
+  }, []);
+
+  return page === 'privacy' || page === 'terms' ? <LegalPage type={page} /> : <LandingPage />;
+}
+
+createRoot(document.getElementById('root')).render(<App />);
