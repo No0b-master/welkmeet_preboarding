@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
       - name: Build site
         env:
-          SITE_BASE_PATH: /welkmeet_preboarding/
+          SITE_BASE_PATH: /
           VITE_APP_NAME: ${{ vars.VITE_APP_NAME || 'Welkmeet' }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || vars.VITE_SUPABASE_ANON_KEY }}
