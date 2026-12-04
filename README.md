@@ -4,10 +4,16 @@
 
 1. Install dependencies with `npm install`.
 2. Set `VITE_APP_NAME` in `.env` to change the product name. Copy `.env.example` to `.env.local` and add your Supabase project URL and publishable/anon key. Values in `.env.local` override `.env`, so update or remove `VITE_APP_NAME` there too if you use it. Restart the dev server after changing environment variables. Never put a service role key in a Vite environment variable.
-3. Run `supabase/schema.sql` in the Supabase SQL editor on a new project. It creates an insert-only public waitlist and prevents duplicate email addresses. The script is intended to be run once.
+3. Run `supabase/schema.sql` in the Supabase SQL editor on a new project. It creates an insert-only public waitlist and prevents duplicate phone numbers. The script is intended to be run once. If you already ran the earlier email-based schema, run `supabase/migrate_to_phone.sql` instead; it preserves existing entries and their email addresses.
 4. Start the site with `npm run dev`.
 
-Signups will show an unavailable message until the Supabase environment variables are configured. Check entries in the Supabase dashboard with an authorized account.
+Signups will show an unavailable message until the Supabase environment variables are configured. Check entries in the Supabase dashboard with an authorized account. The browser requests an approximate location from FreeIPAPI to suggest an emirate; visitors can change it, and can select one manually if the lookup fails.
+
+## Campaign attribution
+
+For an existing waitlist, run `supabase/migrate_utm.sql` in the Supabase SQL editor before deploying the updated site. New projects using `supabase/schema.sql` already include these fields.
+
+Add campaign parameters to your ad links, for example `https://your-domain.com/?utm_source=instagram&utm_medium=paid_social&utm_campaign=launch&utm_content=ad_1`. The latest tagged visit in the same browser tab is saved for that tab's session, and its UTM values are stored with the signup. Untagged signups have empty fields. Check the `waitlist` table in Supabase to compare signup counts; impressions and clicks are not tracked here. Do not put personal information in UTM parameters.
 
 ## Deploy to GitHub Pages
 
