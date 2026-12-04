@@ -17,6 +17,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment: github-pages
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,10 +29,17 @@ jobs:
         env:
           SITE_BASE_PATH: /welkmeet_preboarding/
           VITE_APP_NAME: ${{ vars.VITE_APP_NAME || 'Welkmeet' }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || vars.VITE_SUPABASE_ANON_KEY }}
         run: |
-          test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_ANON_KEY" || { echo "Add the Supabase repository secrets before deploying."; exit 1; }
+          if [ -z "$VITE_SUPABASE_URL" ]; then
+            echo "Missing VITE_SUPABASE_URL. Add it as an Actions secret or variable."
+            exit 1
+          fi
+          if [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "Missing VITE_SUPABASE_ANON_KEY. Add it as an Actions secret or variable."
+            exit 1
+          fi
           npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

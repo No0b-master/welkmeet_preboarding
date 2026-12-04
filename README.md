@@ -12,7 +12,7 @@ Signups will show an unavailable message until the Supabase environment variable
 ## Deploy to GitHub Pages
 
 1. In the GitHub repository, open Settings > Pages and select GitHub Actions as the source.
-2. Under Settings > Secrets and variables > Actions, add repository secrets named `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Use the project URL and publishable/anon key, never a secret or service role key. These values are included in the public site bundle.
+2. Under Settings > Secrets and variables > Actions, add repository secrets or variables named `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. You can also add them to the `github-pages` environment. Use the project URL and publishable/anon key, never a secret or service role key. These values are included in the public site bundle.
 3. Optionally add a repository variable named `VITE_APP_NAME` to change the displayed name. It defaults to Welkmeet.
 4. Push to `main` or run the Deploy to GitHub Pages workflow manually from the Actions tab. The site is published at `https://no0b-master.github.io/welkmeet_preboarding/`.
 
