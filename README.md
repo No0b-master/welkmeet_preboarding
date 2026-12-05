@@ -9,6 +9,8 @@
 
 Signups will show an unavailable message until the Supabase environment variables are configured. Check entries in the Supabase dashboard with an authorized account. The browser requests an approximate location from FreeIPAPI to suggest an emirate; visitors can change it, and can select one manually if the lookup fails.
 
+For an existing waitlist, run `supabase/migrate_v3.sql` in the Supabase SQL editor before deploying. It adds the original IP-based emirate guess, host preference, and a public count-only function. The displayed count comes from existing rows, not a seeded number. If you have not yet applied the phone and UTM migrations, run them first. New projects using `supabase/schema.sql` already include these fields and the count function.
+
 ## Campaign attribution
 
 For an existing waitlist, run `supabase/migrate_utm.sql` in the Supabase SQL editor before deploying the updated site. New projects using `supabase/schema.sql` already include these fields.
@@ -24,3 +26,13 @@ Add campaign parameters to your ad links, for example `https://your-domain.com/?
 5. Push to `main` or run the Deploy to GitHub Pages workflow manually from the Actions tab. The site is built for the root of your custom domain.
 
 The root-path build requires the custom domain to be configured. To use the default `https://no0b-master.github.io/welkmeet_preboarding/` address instead, change `SITE_BASE_PATH` in `.github/workflows/deploy.yml` to `/welkmeet_preboarding/`. Before launching, review the privacy policy and terms with your legal team, add a real privacy contact, configure abuse protection, and connect your domain.
+
+## Meta and public links
+
+Meta tracking is disabled until configured. Deploy `supabase/functions/waitlist-signup` using the Supabase CLI (`supabase functions deploy waitlist-signup`), set `META_PIXEL_ID` and `META_ACCESS_TOKEN` as Supabase Edge Function secrets, and set `VITE_META_PIXEL_ID` to the same pixel ID in GitHub Actions variables. The function uses Graph API v27.0, saves with the publishable role and RLS, and sends a deduplicated Lead event after saving. Only then enable the pixel ID in the frontend: a missing function or mismatched server credentials will block tracked signups. Meta delivery is best-effort; failures are logged in Edge Function logs but not retried. Test browser and server deduplication in Meta Events Manager before launch. The access token must never be added to Vite or GitHub Pages variables.
+
+Set `VITE_INSTAGRAM_URL`, `VITE_TIKTOK_URL`, `VITE_LINKEDIN_URL`, `VITE_WHATSAPP_CHANNEL_URL`, and `VITE_CONTACT_EMAIL` as GitHub Actions variables when the real links are available. Missing links are hidden. The share links and static preview metadata use `https://welkmeet.com/`; update them if the domain changes. Review the claims in the FAQ and founder note, the actual verification process, group sizes, the host response time, WhatsApp messaging consent, Meta tracking and applicable privacy requirements before publishing. Replace generated photos with real meetup photos when available.
+
+When confirmed, set `VITE_VERIFICATION_DETAILS`, `VITE_MEETUP_MIN`, `VITE_MEETUP_MAX`, and `VITE_HOST_RESPONSE_HOURS` as Actions variables. The verification and group-size FAQ entries are hidden until their details are provided; the host message omits the response time until configured.
+
+Suggested manual host follow-up on WhatsApp: "Hi {first name}, it's the Welkmeet team 👋 Thanks for raising your hand to host. You'd be one of our first Circle Starters: the people who start small meetups in their area. What would you love to host: coffee, walks, games, sport, food, something else? And which area?" This site records host interest; it does not send WhatsApp messages automatically.

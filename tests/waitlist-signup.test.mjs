@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { transformWithEsbuild } from 'vite';
+
+const source = (await readFile(new URL('../supabase/functions/waitlist-signup/index.ts', import.meta.url), 'utf8'))
+  .replace("import { withSupabase } from 'npm:@supabase/server@1';", 'const withSupabase = globalThis.testWithSupabase;');
+const { code } = await transformWithEsbuild(source, 'index.ts');
+globalThis.testWithSupabase = (_options, handler) => handler;
+globalThis.Deno = { env: { get: (name) => ({ META_PIXEL_ID: '12345', META_ACCESS_TOKEN: 'test-token' })[name] } };
+const { default: handler } = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+
+const entry = { name: 'Test Person', phone: '+971501234567', place: 'Dubai', ip_guessed_emirate: 'Abu Dhabi', wants_to_host: true, utm_source: 'instagram' };
+const eventId = 'c0d8c46c-567c-4c69-8e24-9eb3e832c345';
+const makeRequest = (overrides = {}) => new Request('https://example.test/functions/v1/waitlist-signup', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'user-agent': 'test-browser', 'cf-connecting-ip': '192.0.2.1' },
+  body: JSON.stringify({ entry, event_id: eventId, pixel_id: '12345', fbp: 'fb.1.123.456', fbc: 'fb.1.123.abc', ...overrides }),
+});
+
+test('saves before sending a matching server Lead event', async () => {
+  const calls = [];
+  let event;
+  const context = { supabase: { from: () => ({ insert: async (value) => { calls.push('insert'); assert.equal(value.place, 'Dubai'); return { error: null }; } }) } };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options) => { calls.push('meta'); event = JSON.parse(options.body).data[0]; assert.match(url, /v27\.0\/12345\/events$/); return new Response('{}'); };
+  try {
+    const response = await handler.fetch(makeRequest(), context);
+    assert.deepEqual(await response.json(), { ok: true, meta_sent: true });
+    assert.deepEqual(calls, ['insert', 'meta']);
+    assert.equal(event.event_id, eventId);
+    assert.equal(event.user_data.ph[0], createHash('sha256').update('971501234567').digest('hex'));
+    assert.equal(event.user_data.fn[0], createHash('sha256').update('test').digest('hex'));
+    assert.equal(event.user_data.client_ip_address, '192.0.2.1');
+    assert.equal(event.user_data.fbp, 'fb.1.123.456');
+    assert.equal(event.custom_data.wants_to_host, true);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('rejects duplicate signups before sending a conversion', async () => {
+  const context = { supabase: { from: () => ({ insert: async () => ({ error: { code: '23505' } }) }) } };
+  const response = await handler.fetch(makeRequest(), context);
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, '23505');
+});
+
+test('keeps a successful signup successful if Meta is unavailable', async () => {
+  const context = { supabase: { from: () => ({ insert: async () => ({ error: null }) }) } };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('unavailable'); };
+  try {
+    const response = await handler.fetch(makeRequest(), context);
+    assert.deepEqual(await response.json(), { ok: true, meta_sent: false });
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('rejects a pixel mismatch before saving', async () => {
+  const response = await handler.fetch(makeRequest({ pixel_id: '99999' }), {});
+  assert.equal(response.status, 503);
+});

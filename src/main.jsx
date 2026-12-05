@@ -1,16 +1,43 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
-import { WelkButton, WelkDropDown, WelkInput } from '@welkui/react';
+import { WelkAccordion, WelkButton, WelkCheckBox, WelkDropDown, WelkInput } from '@welkui/react';
+import { Copy } from 'lucide-react';
 import '@welkui/react/styles.css';
 import logo from '../assets/logo_transparent.png';
 import favicon from '../assets/logo_yellow_bg.png';
+import newFriends from '../assets/graphics/New friends.png';
+import goodCompany from '../assets/graphics/Good Company.png';
+import yourKindOfFun from '../assets/graphics/Your Kind of fun.png';
+import womenOnly from '../assets/graphics/Women Only.png';
+import whatsappIcon from '../assets/icons/whatsapp.png';
 import './styles.css';
 
 const appName = import.meta.env.VITE_APP_NAME?.trim() || 'Welkmeet';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+const metaPixelId = import.meta.env.VITE_META_PIXEL_ID?.trim();
+const hostResponseHours = import.meta.env.VITE_HOST_RESPONSE_HOURS?.trim();
+const verificationDetails = import.meta.env.VITE_VERIFICATION_DETAILS?.trim();
+const meetupMin = import.meta.env.VITE_MEETUP_MIN?.trim();
+const meetupMax = import.meta.env.VITE_MEETUP_MAX?.trim();
+if (metaPixelId && /^\d+$/.test(metaPixelId)) {
+  const pixel = window.fbq = function (...args) {
+    if (pixel.callMethod) pixel.callMethod(...args);
+    else pixel.queue.push(args);
+  };
+  if (!window._fbq) window._fbq = pixel;
+  pixel.push = pixel;
+  pixel.loaded = true;
+  pixel.version = '2.0';
+  pixel.queue = [];
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://connect.facebook.net/en_US/fbevents.js';
+  document.head.appendChild(script);
+  pixel('init', metaPixelId);
+}
 document.title = `${appName} | Your people are out there`;
 document.querySelector('meta[name="description"]').content = `${appName} is where new friendships, meetups, and good times come together in the UAE. Join the early list.`;
 document.querySelector('link[rel="icon"]').href = favicon;
@@ -44,24 +71,24 @@ const experiences = [
     number: '01',
     title: 'Find your people',
     description: 'Meet new faces, find your kind of people, and turn a hello into a real friendship.',
-    image: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&q=85',
-    alt: 'Friends laughing together outdoors',
+    image: newFriends,
+    alt: 'Friends talking over coffee outdoors',
     tag: 'NEW FRIENDS',
   },
   {
     number: '02',
     title: 'Make plans happen',
     description: 'Discover meetups, spontaneous hangs, and the kind of plans you actually want to leave home for.',
-    image: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=900&q=85',
-    alt: 'Friends gathered around a table at an event',
+    image: goodCompany,
+    alt: 'Friends sharing a meal together',
     tag: 'GOOD COMPANY',
   },
   {
     number: '03',
     title: 'Bring the energy',
     description: 'Host an event, throw a party, or gather your crew. The next good time can start with you.',
-    image: 'https://images.unsplash.com/photo-1527529482837-4698179dc6ce?auto=format&fit=crop&w=900&q=85',
-    alt: 'People enjoying a lively party together',
+    image: yourKindOfFun,
+    alt: 'Friends enjoying a game together',
     tag: 'YOUR KIND OF FUN',
   },
 ];
@@ -69,16 +96,21 @@ const experiences = [
 function scrollToSignup() {
   const panel = document.getElementById('signup-panel');
   const target = window.matchMedia('(max-width: 800px)').matches
-    ? (panel && panel.offsetHeight <= window.innerHeight - 24 ? panel : document.getElementById('signup-form'))
+    ? (panel && panel.offsetHeight <= window.innerHeight - 24 ? panel : document.getElementById('signup-form') || panel)
     : document.getElementById('join');
   const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
   target?.scrollIntoView({ behavior, block: 'start' });
 }
 
-function SignupForm() {
+function SignupForm({ count, refreshCount }) {
   const [status, setStatus] = useState('idle');
   const [message, setMessage] = useState('');
   const [place, setPlace] = useState('');
+  const [ipGuessedEmirate, setIpGuessedEmirate] = useState(null);
+  const [phone, setPhone] = useState('+971 ');
+  const phoneEdited = useRef(false);
+  const [signup, setSignup] = useState(null);
+  const [copyMessage, setCopyMessage] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -87,12 +119,19 @@ function SignupForm() {
         const response = await fetch('https://free.freeipapi.com/api/v1/json/', { signal: controller.signal });
         if (!response.ok) return;
         const location = await response.json();
+        const callingCode = Array.isArray(location.phoneCodes)
+          ? location.phoneCodes.map((code) => String(code).trim().replace(/^\+/, '')).find((code) => /^[1-9]\d{0,3}$/.test(code))
+          : null;
+        if (callingCode && !phoneEdited.current) setPhone(`+${callingCode} `);
         if (location.countryCode?.toUpperCase() !== 'AE') return;
         const normalize = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         const match = [location.regionName, location.cityName]
           .map((value) => emirates.find((emirate) => normalize(emirate.value) === normalize(value)))
           .find(Boolean);
-        if (match) setPlace((current) => current || match.value);
+        if (match) {
+          setIpGuessedEmirate(match.value);
+          setPlace((current) => current || match.value);
+        }
       } catch {
         return;
       }
@@ -109,8 +148,9 @@ function SignupForm() {
     const data = new FormData(form);
     const name = String(data.get('name') || '').trim();
     const rawPhone = String(data.get('phone') || '').trim();
-    const phone = rawPhone.replace(/[\s().-]/g, '');
+    const phone = rawPhone.replace(/[\s().-]/g, '').replace(/^\+9710(?=\d{9}$)/, '+971');
     const selectedPlace = String(data.get('place') || '').trim();
+    const wantsToHost = data.has('wants_to_host');
 
     if (!name || !phone || !selectedPlace) {
       setStatus('error');
@@ -131,14 +171,39 @@ function SignupForm() {
     setStatus('loading');
     setMessage('');
     try {
-      const { error } = await supabase.from('waitlist').insert({ name, phone, place: selectedPlace, ...attribution });
+      const entry = { name, phone, place: selectedPlace, ip_guessed_emirate: ipGuessedEmirate, wants_to_host: wantsToHost, ...attribution };
+      const eventId = window.fbq ? crypto.randomUUID() : null;
+      let error;
+      if (eventId) {
+        const cookies = Object.fromEntries(document.cookie.split('; ').map((cookie) => {
+          const separator = cookie.indexOf('=');
+          return [cookie.slice(0, separator), cookie.slice(separator + 1)];
+        }));
+        const response = await supabase.functions.invoke('waitlist-signup', { body: { entry, event_id: eventId, pixel_id: metaPixelId, fbp: cookies._fbp, fbc: cookies._fbc } });
+        error = response.error;
+        if (error?.context instanceof Response) {
+          const details = await error.context.json().catch(() => ({}));
+          if (details.code === '23505') error.code = details.code;
+        }
+      } else {
+        ({ error } = await supabase.from('waitlist').insert(entry));
+      }
       if (error) {
         setStatus('error');
         setMessage(error.code === '23505' ? 'That phone number is already on the list!' : 'Something went wrong. Please try again.');
         return;
       }
+      if (eventId) {
+        try {
+          window.fbq('track', 'Lead', { content_name: 'waitlist', emirate: selectedPlace, wants_to_host: wantsToHost }, { eventID: eventId });
+        } catch {
+          console.error('Meta browser conversion delivery failed');
+        }
+      }
       form.reset();
+      setSignup({ firstName: name.split(/\s+/)[0], wantsToHost });
       setStatus('success');
+      refreshCount(true);
     } catch {
       setStatus('error');
       setMessage('Could not connect. Please check your connection and try again.');
@@ -146,26 +211,41 @@ function SignupForm() {
   }
 
   if (status === 'success') {
+    const shareUrl = 'https://welkmeet.com/';
+    const shareMessage = `Hi all 👋 Anyone new-ish here and looking to meet people? ${appName} is launching small, verified meetups near home: coffee, walks, game nights, plus women-only circles. Free to join: ${shareUrl}`;
     return (
       <div className="success-message" role="status">
         <img className="success-eyes" src={logo} alt="" />
-        <h3>You&apos;re on the list!</h3>
-        <p>Thanks for joining us. We can&apos;t wait to meet you.</p>
+        <h3>You&apos;re in, {signup.firstName} 👀</h3>
+        {count !== null && <p>You&apos;re one of {count.toLocaleString()} people waiting to meet their people.</p>}
+        <p>Know a group that would love this? Share it with your building, office or community chat.</p>
+        <div className="share-actions">
+          <WelkButton onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(shareMessage)}`, '_blank', 'noopener,noreferrer')}><img className="share-icon" src={whatsappIcon} alt="" aria-hidden="true" />Share on WhatsApp</WelkButton>
+          <WelkButton onClick={async () => { try { await navigator.clipboard.writeText(shareUrl); setCopyMessage('Link copied.'); } catch { setCopyMessage('Could not copy the link.'); } }}><Copy className="share-icon" aria-hidden="true" />Copy link</WelkButton>
+        </div>
+        {copyMessage && <p className="copy-message">{copyMessage}</p>}
+        {signup.wantsToHost && <p>Thanks for wanting to host! We&apos;ll message you on WhatsApp{hostResponseHours && /^\d+$/.test(hostResponseHours) ? ` within ${hostResponseHours} hours` : ''}.</p>}
       </div>
     );
   }
 
   return (
+    <>
+    <div className="form-topline"><span>COME ON IN</span><img className="form-eyes" src={logo} alt="" /></div>
+    <h3>Let&apos;s get to know you.</h3>
+    {count !== null && <p className="form-count">{count.toLocaleString()} people are already in. Your people might be next.</p>}
     <form id="signup-form" className="signup-form" onSubmit={handleSubmit}>
       <WelkInput label="Your name" name="name" placeholder="What should we call you?" autoComplete="name" maxLength={100} required />
-      <WelkInput label="Phone number" name="phone" type="tel" placeholder="+971 50 123 4567" autoComplete="tel" maxLength={30} required />
+      <WelkInput label="WhatsApp number" name="phone" type="tel" placeholder="+971 50 123 4567" autoComplete="tel" maxLength={30} value={phone} onChange={(event) => { phoneEdited.current = true; setPhone(event.target.value); }} required />
       <WelkDropDown label="Where are you based?" name="place" placeholder="Select your emirate" options={emirates} value={place} onValueChange={setPlace} required />
+      <WelkCheckBox label="I want to host meetups" name="wants_to_host" />
       {message && <p className="form-error" role="alert">{message}</p>}
       <WelkButton className="submit-button" type="submit" disabled={status === 'loading'}>
         {status === 'loading' ? 'Adding you...' : 'Count me in'} <span aria-hidden="true">↗</span>
       </WelkButton>
-      <p className="form-note">By joining, you agree to our <a href="#privacy">Privacy Policy</a> and <a href="#terms">Terms</a>.</p>
+      <p className="form-note">By joining, you agree to our <a href="#privacy">Privacy Policy</a> and <a href="#terms">Terms</a>, and to hear from us on WhatsApp.</p>
     </form>
+    </>
   );
 }
 
@@ -182,16 +262,48 @@ function Header({ legal = false }) {
 }
 
 function Footer() {
+  const socialLinks = [
+    ['Instagram', import.meta.env.VITE_INSTAGRAM_URL],
+    ['TikTok', import.meta.env.VITE_TIKTOK_URL],
+    ['LinkedIn', import.meta.env.VITE_LINKEDIN_URL],
+    ['WhatsApp Channel', import.meta.env.VITE_WHATSAPP_CHANNEL_URL],
+  ].filter(([, url]) => url);
+  const contactEmail = import.meta.env.VITE_CONTACT_EMAIL;
   return (
     <footer className="footer">
       <a className="brand footer-brand" href={import.meta.env.BASE_URL} aria-label={`${appName} home`}><img src={logo} alt="" /><span className="brand-name">{appName}<span>.</span></span></a>
       <p>More life. More people. More stories.</p>
-      <div className="footer-links"><a href="#privacy">Privacy</a><a href="#terms">Terms</a><span>Made for the UAE</span></div>
+      <div className="footer-links">{socialLinks.map(([label, url]) => <a key={label} href={url} target="_blank" rel="noopener noreferrer">{label}</a>)}<a href="#privacy">Privacy</a><a href="#terms">Terms</a>{contactEmail && <a href={`mailto:${contactEmail}`}>Contact: {contactEmail}</a>}<span>© 2026 {appName}</span></div>
     </footer>
   );
 }
 
 function LandingPage() {
+  const [count, setCount] = useState(null);
+
+  async function refreshCount(clear = false) {
+    if (!supabase) return;
+    if (clear) setCount(null);
+    try {
+      const { data, error } = await supabase.rpc('get_waitlist_count');
+      if (!error && data !== null && Number.isSafeInteger(Number(data)) && Number(data) >= 0) setCount(Number(data));
+    } catch {
+      return;
+    }
+  }
+
+  useEffect(() => { refreshCount(); }, []);
+
+  const faqs = [
+    ['Is Welkmeet free?', 'Yes. Joining, hosting and going to meetups is free, and hosts can never charge you.'],
+    ...(verificationDetails ? [['How does verification work?', verificationDetails]] : []),
+    ['Who sees my phone number?', 'No one else. We use it only to verify you and to keep you updated. Hosts and other members never see it.'],
+    ['Who sees where a meetup is?', 'Only the people the host approves. Everyone else sees the area, not the exact place.'],
+    ['What are women-only circles?', 'Meetups hosted by women, for women. Only verified women can request to join.'],
+    ...(meetupMin && meetupMax && /^\d+$/.test(meetupMin) && /^\d+$/.test(meetupMax) && Number(meetupMin) <= Number(meetupMax) ? [['How big are meetups?', `Small: usually ${meetupMin} to ${meetupMax} people. Big enough to be relaxed, small enough to really talk.`]] : []),
+    ['What if something feels off?', 'You can leave any meetup, report anyone from their profile, and our team reviews every report.'],
+    ['Can I host?', 'Yes. Tick "I want to host meetups" when you join and we\'ll reach out on WhatsApp.'],
+  ];
   return (
     <>
       <Header />
@@ -203,6 +315,7 @@ function LandingPage() {
             <p className="hero-copy">New friends, great plans, and more reasons to get out there. Let&apos;s make meeting people the fun part.</p>
             <p className="hero-copy hero-specific">Small, verified meetups in Dubai &amp; Abu Dhabi. Women-only circles available.</p>
             <WelkButton className="hero-button" onClick={scrollToSignup}>Get on the list <span aria-hidden="true">↗</span></WelkButton>
+            {count !== null && <p className="hero-count">👀 {count.toLocaleString()} people on the list</p>}
             <p className="hero-caption"><span aria-hidden="true" /> A LITTLE MORE SOCIAL, A LOT MORE YOU.</p>
           </div>
           <div className="hero-side-note" aria-hidden="true">THE BEST PLANS START WITH HELLO</div>
@@ -224,6 +337,21 @@ function LandingPage() {
           </div>
         </section>
 
+        <section className="founder-section">
+          <div className="founder-inner section-wrap">
+            <div className="founder-art"><img src={logo} alt="" /></div>
+            <div className="founder-copy">
+              <p className="join-kicker">A NOTE FROM THE FOUNDER</p>
+              <h2>Why we&apos;re building {appName}</h2>
+              <p>Almost everyone here came from somewhere else. That&apos;s what makes this place exciting, and it&apos;s also why so many of us spend our first months with plenty of contacts but no one to call on a Friday.</p>
+              <p>Group chats are noisy. Big events feel awkward. Meeting strangers from the internet doesn&apos;t always feel safe, especially for women.</p>
+              <p>{appName} is our answer: small, verified meetups with people who live near you, and circles for women who&apos;d rather meet women. No pressure, no swiping, just good plans with good people.</p>
+              <p>Your people are out there. We&apos;re here to help you find them.</p>
+              <p className="founder-signature">- CEO, {appName}</p>
+            </div>
+          </div>
+        </section>
+
         <section className="join-section" id="join">
           <div className="join-inner section-wrap">
             <div className="join-copy">
@@ -234,14 +362,17 @@ function LandingPage() {
               <div className="hand-note">See you out there! <span aria-hidden="true">↗</span></div>
             </div>
             <div className="form-panel" id="signup-panel">
-              <div className="form-topline"><span>COME ON IN</span><img className="form-eyes" src={logo} alt="" /></div>
-              <h3>Let&apos;s get to know you.</h3>
-              <p>Three little details. A whole lot of possibilities.</p>
-              <SignupForm />
+              <SignupForm count={count} refreshCount={refreshCount} />
             </div>
           </div>
         </section>
         <section className="closing section-wrap"><span>03 / 03</span><p>Strangers today.<br /><strong>Stories tomorrow.</strong></p><img className="closing-eyes" src={logo} alt="" /></section>
+        <section className="faq-section">
+          <div className="faq-inner section-wrap">
+            <div className="faq-copy"><p className="join-kicker">THE DETAILS</p><h2>Before you ask</h2><div className="faq-list">{faqs.map(([question, answer]) => <WelkAccordion key={question} title={question}>{answer}</WelkAccordion>)}</div></div>
+            <div className="faq-photo"><img src={womenOnly} alt="Women sharing tea and conversation" loading="lazy" /><span>WOMEN-ONLY CIRCLES</span></div>
+          </div>
+        </section>
       </main>
       <Footer />
     </>
@@ -250,7 +381,7 @@ function LandingPage() {
 
 function LegalPage({ type }) {
   const privacy = type === 'privacy';
-  return <><Header legal /><main className="legal-page section-wrap"><p className="eyebrow">{appName.toUpperCase()} / {privacy ? 'PRIVACY' : 'TERMS'}</p><h1>{privacy ? 'Privacy Policy' : 'Terms & Conditions'}</h1>{privacy ? <><p>When you join the early list, we collect your name, phone number, and place so we can manage the list and contact you about {appName}.</p><p>We use FreeIPAPI to suggest your emirate from your IP address. Your browser sends your IP address to FreeIPAPI for this lookup, and you can change the suggested emirate.</p><p>We temporarily store campaign tags from the link you used in your browser tab and save them with your signup to understand which campaigns bring people to {appName}.</p><p>Signup details are stored with Supabase, our database provider. Please do not submit information about someone else without their permission.</p><p>To request access to or deletion of your information, contact the {appName} team through the channel provided when the service launches.</p></> : <><p>{appName} is in pre-launch. Joining the early list does not guarantee access or a launch date.</p><p>Please provide accurate information and use this website lawfully. The service and its features may change as we build.</p><p>These terms may be updated as {appName} develops.</p></>}<p className="legal-updated">Last updated: December 2026</p></main><Footer /></>;
+  return <><Header legal /><main className="legal-page section-wrap"><p className="eyebrow">{appName.toUpperCase()} / {privacy ? 'PRIVACY' : 'TERMS'}</p><h1>{privacy ? 'Privacy Policy' : 'Terms & Conditions'}</h1>{privacy ? <><p>When you join the early list, we collect your name, WhatsApp number, emirate, and whether you want to host, so we can manage the list and contact you on WhatsApp about {appName}.</p><p>We use FreeIPAPI to suggest your emirate from your IP address. Your browser sends your IP address to FreeIPAPI for this lookup, and we save the suggested emirate alongside your choice.</p><p>We temporarily store campaign tags from the link you used in your browser tab and save them with your signup to understand which campaigns bring people to {appName}.</p><p>When Meta tracking is enabled, Meta receives a signup event, hashed phone number and first name, and available browser and network identifiers to help measure our ads. Meta may use browser cookies for this purpose.</p><p>Signup details are stored with Supabase, our database provider. Please do not submit information about someone else without their permission.</p><p>To request access to or deletion of your information, contact the {appName} team through the channel provided when the service launches.</p></> : <><p>{appName} is in pre-launch. Joining the early list does not guarantee access or a launch date.</p><p>Please provide accurate information and use this website lawfully. The service and its features may change as we build.</p><p>These terms may be updated as {appName} develops.</p></>}<p className="legal-updated">Last updated: December 2026</p></main><Footer /></>;
 }
 
 function App() {
