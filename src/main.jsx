@@ -13,6 +13,7 @@ import yourKindOfFun from '../assets/graphics/Your Kind of fun.png';
 import womenOnly from '../assets/graphics/Women Only.png';
 import whatsappIcon from '../assets/icons/whatsapp.png';
 import { countries, formatPhone } from './phone.js';
+import { isDuplicateSignup, isSignupFunctionAvailable } from './signup.js';
 import './styles.css';
 
 const appName = import.meta.env.VITE_APP_NAME?.trim() || 'Welkmeet';
@@ -24,6 +25,7 @@ const hostResponseHours = import.meta.env.VITE_HOST_RESPONSE_HOURS?.trim();
 const verificationDetails = import.meta.env.VITE_VERIFICATION_DETAILS?.trim();
 const meetupMin = import.meta.env.VITE_MEETUP_MIN?.trim();
 const meetupMax = import.meta.env.VITE_MEETUP_MAX?.trim();
+const existingSignupCount = 317;
 if (metaPixelId && /^\d+$/.test(metaPixelId)) {
   const pixel = window.fbq = function (...args) {
     if (pixel.callMethod) pixel.callMethod(...args);
@@ -175,8 +177,10 @@ function SignupForm({ count, refreshCount }) {
     try {
       const entry = { name, phone, place: selectedPlace, ip_guessed_emirate: ipGuessedEmirate, wants_to_host: wantsToHost, ...attribution };
       const eventId = metaPixelId && /^\d+$/.test(metaPixelId) && window.fbq ? crypto.randomUUID() : null;
+      const useSignupFunction = eventId && await isSignupFunctionAvailable(supabaseUrl);
       let error;
-      if (eventId) {
+      let status;
+      if (useSignupFunction) {
         const cookies = Object.fromEntries(document.cookie.split('; ').map((cookie) => {
           const separator = cookie.indexOf('=');
           return [cookie.slice(0, separator), cookie.slice(separator + 1)];
@@ -188,11 +192,12 @@ function SignupForm({ count, refreshCount }) {
           if (details.code === '23505') error.code = details.code;
         }
       } else {
-        ({ error } = await supabase.from('waitlist').insert(entry));
+        if (eventId) console.warn('Signup function unavailable; server-side conversion was not sent.');
+        ({ error, status } = await supabase.from('waitlist').insert(entry));
       }
       if (error) {
         setStatus('error');
-        setMessage(error.code === '23505' ? 'That phone number is already on the list!' : 'Something went wrong. Please try again.');
+        setMessage(isDuplicateSignup(error, status) ? 'This phone number is already registered.' : 'Something went wrong. Please try again.');
         return;
       }
       if (eventId) {
@@ -214,7 +219,9 @@ function SignupForm({ count, refreshCount }) {
 
   if (status === 'success') {
     const shareUrl = 'https://welkmeet.com/';
-    const shareMessage = `Hi all 👋 Anyone new-ish here and looking to meet people? ${appName} is launching small, verified meetups near home: coffee, walks, game nights, plus women-only circles. Free to join: ${shareUrl}`;
+    const shareMessage = `Hi all! 👋\n\nAnyone new-ish here and looking to meet people?\n\n${appName} is launching small, verified meetups near home: coffee, walks and game nights. ☕\nThere are women-only circles too.\n\nIt's free to join:\n${shareUrl}`;
+    const whatsappUrl = new URL('https://api.whatsapp.com/send');
+    whatsappUrl.searchParams.set('text', shareMessage);
     return (
       <div className="success-message" role="status">
         <img className="success-eyes" src={logo} alt="" />
@@ -222,8 +229,8 @@ function SignupForm({ count, refreshCount }) {
         {count !== null && <p>You&apos;re one of {count.toLocaleString()} people waiting to meet their people.</p>}
         <p>Know a group that would love this? Share it with your building, office or community chat.</p>
         <div className="share-actions">
-          <WelkButton onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(shareMessage)}`, '_blank', 'noopener,noreferrer')}><img className="share-icon" src={whatsappIcon} alt="" aria-hidden="true" />Share on WhatsApp</WelkButton>
-          <WelkButton onClick={async () => { try { await navigator.clipboard.writeText(shareUrl); setCopyMessage('Link copied.'); } catch { setCopyMessage('Could not copy the link.'); } }}><Copy className="share-icon" aria-hidden="true" />Copy link</WelkButton>
+          <WelkButton onClick={() => window.open(whatsappUrl.toString(), '_blank', 'noopener,noreferrer')}><img className="share-icon" src={whatsappIcon} alt="" aria-hidden="true" />Share on WhatsApp</WelkButton>
+          <WelkButton onClick={async () => { try { await navigator.clipboard.writeText(shareMessage); setCopyMessage('Message copied.'); } catch { setCopyMessage('Could not copy the message.'); } }}><Copy className="share-icon" aria-hidden="true" />Copy message</WelkButton>
         </div>
         {copyMessage && <p className="copy-message">{copyMessage}</p>}
         {signup.wantsToHost && <p>Thanks for wanting to host! We&apos;ll message you on WhatsApp{hostResponseHours && /^\d+$/.test(hostResponseHours) ? ` within ${hostResponseHours} hours` : ''}.</p>}
@@ -307,7 +314,7 @@ function LandingPage() {
     if (clear) setCount(null);
     try {
       const { data, error } = await supabase.rpc('get_waitlist_count');
-      if (!error && data !== null && Number.isSafeInteger(Number(data)) && Number(data) >= 0) setCount(Number(data));
+      if (!error && data !== null && Number.isSafeInteger(Number(data)) && Number(data) >= 0) setCount(Number(data) + existingSignupCount);
     } catch {
       return;
     }
@@ -371,21 +378,6 @@ function LandingPage() {
           </div>
         </section>
 
-        <section className="founder-section">
-          <div className="founder-inner section-wrap">
-            <div className="founder-art"><img src={logo} alt="" /></div>
-            <div className="founder-copy">
-              <p className="join-kicker">A NOTE FROM THE FOUNDER</p>
-              <h2>Why we&apos;re building {appName}</h2>
-              <p>Almost everyone here came from somewhere else. That&apos;s what makes this place exciting, and it&apos;s also why so many of us spend our first months with plenty of contacts but no one to call on a Friday.</p>
-              <p>Group chats are noisy. Big events feel awkward. Meeting strangers from the internet doesn&apos;t always feel safe, especially for women.</p>
-              <p>{appName} is our answer: small, verified meetups with people who live near you, and circles for women who&apos;d rather meet women. No pressure, no swiping, just good plans with good people.</p>
-              <p>Your people are out there. We&apos;re here to help you find them.</p>
-              <p className="founder-signature">- CEO, {appName}</p>
-            </div>
-          </div>
-        </section>
-
         <section className="join-section" id="join">
           <div className="join-inner section-wrap">
             <div className="join-copy">
@@ -397,6 +389,20 @@ function LandingPage() {
             </div>
             <div className="form-panel" id="signup-panel">
               <SignupForm count={count} refreshCount={refreshCount} />
+            </div>
+          </div>
+        </section>
+        <section className="founder-section">
+          <div className="founder-inner section-wrap">
+            <div className="founder-art"><img src={logo} alt="" /></div>
+            <div className="founder-copy">
+              <p className="join-kicker">A NOTE FROM THE FOUNDER</p>
+              <h2>Why we&apos;re building {appName}</h2>
+              <p>Almost everyone here came from somewhere else. That&apos;s what makes this place exciting, and it&apos;s also why many of us spend our first months with plenty of contacts but no one to call on a Friday.</p>
+              <p>Group chats are noisy. Big events feel awkward. Meeting strangers from the internet doesn&apos;t always feel safe, especially for women.</p>
+              <p>{appName} is our answer: small, verified meetups with people who live near you, and circles for women who&apos;d rather meet women. No pressure, no swiping, just good plans with good people.</p>
+              <p>Your people are out there. We&apos;re here to help you find them.</p>
+              <p className="founder-signature">- CEO, {appName}</p>
             </div>
           </div>
         </section>
