@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { WelkAccordion, WelkButton, WelkCheckBox, WelkDropDown, WelkInput } from '@welkui/react';
-import { Copy } from 'lucide-react';
+import { Copy, Mail } from 'lucide-react';
+import { FaFacebookF, FaInstagram, FaLinkedinIn, FaTiktok, FaWhatsapp } from 'react-icons/fa';
 import '@welkui/react/styles.css';
 import logo from '../assets/logo_transparent.png';
 import favicon from '../assets/logo_yellow_bg.png';
@@ -11,6 +12,7 @@ import goodCompany from '../assets/graphics/Good Company.png';
 import yourKindOfFun from '../assets/graphics/Your Kind of fun.png';
 import womenOnly from '../assets/graphics/Women Only.png';
 import whatsappIcon from '../assets/icons/whatsapp.png';
+import { countries, formatPhone } from './phone.js';
 import './styles.css';
 
 const appName = import.meta.env.VITE_APP_NAME?.trim() || 'Welkmeet';
@@ -44,6 +46,8 @@ document.querySelector('link[rel="icon"]').href = favicon;
 
 const emirates = ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah']
   .map((emirate) => ({ label: emirate, value: emirate }));
+
+const countryOptions = countries.map((country) => ({ label: `${country.flag} ${country.callingCode} ${country.name}`, value: country.code }));
 
 const utmFields = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
 
@@ -107,8 +111,8 @@ function SignupForm({ count, refreshCount }) {
   const [message, setMessage] = useState('');
   const [place, setPlace] = useState('');
   const [ipGuessedEmirate, setIpGuessedEmirate] = useState(null);
-  const [phone, setPhone] = useState('+971 ');
-  const phoneEdited = useRef(false);
+  const [countryCode, setCountryCode] = useState('AE');
+  const countryEdited = useRef(false);
   const [signup, setSignup] = useState(null);
   const [copyMessage, setCopyMessage] = useState('');
 
@@ -119,10 +123,8 @@ function SignupForm({ count, refreshCount }) {
         const response = await fetch('https://free.freeipapi.com/api/v1/json/', { signal: controller.signal });
         if (!response.ok) return;
         const location = await response.json();
-        const callingCode = Array.isArray(location.phoneCodes)
-          ? location.phoneCodes.map((code) => String(code).trim().replace(/^\+/, '')).find((code) => /^[1-9]\d{0,3}$/.test(code))
-          : null;
-        if (callingCode && !phoneEdited.current) setPhone(`+${callingCode} `);
+        const country = String(location.countryCode || '').toUpperCase();
+        if (!countryEdited.current && countries.some((item) => item.code === country)) setCountryCode(country);
         if (location.countryCode?.toUpperCase() !== 'AE') return;
         const normalize = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
         const match = [location.regionName, location.cityName]
@@ -148,11 +150,11 @@ function SignupForm({ count, refreshCount }) {
     const data = new FormData(form);
     const name = String(data.get('name') || '').trim();
     const rawPhone = String(data.get('phone') || '').trim();
-    const phone = rawPhone.replace(/[\s().-]/g, '').replace(/^\+9710(?=\d{9}$)/, '+971');
+    const phone = formatPhone(countryCode, rawPhone);
     const selectedPlace = String(data.get('place') || '').trim();
     const wantsToHost = data.has('wants_to_host');
 
-    if (!name || !phone || !selectedPlace) {
+    if (!name || !rawPhone || !selectedPlace) {
       setStatus('error');
       setMessage('Please fill in all three fields.');
       return;
@@ -172,7 +174,7 @@ function SignupForm({ count, refreshCount }) {
     setMessage('');
     try {
       const entry = { name, phone, place: selectedPlace, ip_guessed_emirate: ipGuessedEmirate, wants_to_host: wantsToHost, ...attribution };
-      const eventId = window.fbq ? crypto.randomUUID() : null;
+      const eventId = metaPixelId && /^\d+$/.test(metaPixelId) && window.fbq ? crypto.randomUUID() : null;
       let error;
       if (eventId) {
         const cookies = Object.fromEntries(document.cookie.split('; ').map((cookie) => {
@@ -236,8 +238,14 @@ function SignupForm({ count, refreshCount }) {
     {count !== null && <p className="form-count">{count.toLocaleString()} people are already in. Your people might be next.</p>}
     <form id="signup-form" className="signup-form" onSubmit={handleSubmit}>
       <WelkInput label="Your name" name="name" placeholder="What should we call you?" autoComplete="name" maxLength={100} required />
-      <WelkInput label="WhatsApp number" name="phone" type="tel" placeholder="+971 50 123 4567" autoComplete="tel" maxLength={30} value={phone} onChange={(event) => { phoneEdited.current = true; setPhone(event.target.value); }} required />
-      <WelkDropDown label="Where are you based?" name="place" placeholder="Select your emirate" options={emirates} value={place} onValueChange={setPlace} required />
+      <div className="phone-field">
+        <div className="country-code">
+          <WelkDropDown label="Country code" options={countryOptions} value={countryCode} onValueChange={(value) => { countryEdited.current = true; setCountryCode(value); }} searchable />
+          <span className="country-code-display" aria-hidden="true">{countries.find((country) => country.code === countryCode)?.flag} {countries.find((country) => country.code === countryCode)?.callingCode}</span>
+        </div>
+        <WelkInput label="WhatsApp number" name="phone" type="tel" placeholder="50 123 4567" autoComplete="off" maxLength={30} required />
+      </div>
+      <WelkDropDown label="Where are you based?" name="place" placeholder="Select your emirate" options={emirates} value={place} onValueChange={setPlace} required searchable />
       <WelkCheckBox label="I want to host meetups" name="wants_to_host" />
       {message && <p className="form-error" role="alert">{message}</p>}
       <WelkButton className="submit-button" type="submit" disabled={status === 'loading'}>
@@ -263,17 +271,30 @@ function Header({ legal = false }) {
 
 function Footer() {
   const socialLinks = [
-    ['Instagram', import.meta.env.VITE_INSTAGRAM_URL],
-    ['TikTok', import.meta.env.VITE_TIKTOK_URL],
-    ['LinkedIn', import.meta.env.VITE_LINKEDIN_URL],
-    ['WhatsApp Channel', import.meta.env.VITE_WHATSAPP_CHANNEL_URL],
-  ].filter(([, url]) => url);
-  const contactEmail = import.meta.env.VITE_CONTACT_EMAIL;
+    { label: 'Instagram', url: import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com/welkmeet/', icon: FaInstagram },
+    { label: 'Facebook', url: import.meta.env.VITE_FACEBOOK_URL || 'https://www.facebook.com/profile.php?id=61597255109056', icon: FaFacebookF },
+    { label: 'LinkedIn', url: import.meta.env.VITE_LINKEDIN_URL || 'https://www.linkedin.com/company/welkmeet/', icon: FaLinkedinIn },
+    { label: 'TikTok', url: import.meta.env.VITE_TIKTOK_URL || 'https://www.tiktok.com/@welkmeet', icon: FaTiktok },
+    { label: 'WhatsApp Channel', url: import.meta.env.VITE_WHATSAPP_CHANNEL_URL, icon: FaWhatsapp },
+  ].filter(({ url }) => url);
+  const contactEmail = 'hello@welkmeet.com';
   return (
     <footer className="footer">
-      <a className="brand footer-brand" href={import.meta.env.BASE_URL} aria-label={`${appName} home`}><img src={logo} alt="" /><span className="brand-name">{appName}<span>.</span></span></a>
-      <p>More life. More people. More stories.</p>
-      <div className="footer-links">{socialLinks.map(([label, url]) => <a key={label} href={url} target="_blank" rel="noopener noreferrer">{label}</a>)}<a href="#privacy">Privacy</a><a href="#terms">Terms</a>{contactEmail && <a href={`mailto:${contactEmail}`}>Contact: {contactEmail}</a>}<span>© 2026 {appName}</span></div>
+      <div className="footer-main">
+        <div className="footer-intro">
+          <a className="brand footer-brand" href={import.meta.env.BASE_URL} aria-label={`${appName} home`}><img src={logo} alt="" /><span className="brand-name">{appName}<span>.</span></span></a>
+          <p>More life. More people.<br />More stories.</p>
+        </div>
+        <div className="footer-social">
+          <p className="footer-label">FIND US HERE</p>
+          <div className="social-links">{socialLinks.map(({ label, url, icon: Icon }) => <a key={label} href={url} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}><Icon aria-hidden="true" /></a>)}</div>
+        </div>
+        <div className="footer-contact">
+          <p className="footer-label">SAY HELLO</p>
+          <a href={`mailto:${contactEmail}`}><Mail aria-hidden="true" />{contactEmail}</a>
+        </div>
+      </div>
+      <div className="footer-bottom"><span>© 2026 {appName}</span><nav aria-label="Legal"><a href="#privacy">Privacy</a><a href="#terms">Terms</a></nav></div>
     </footer>
   );
 }
@@ -334,6 +355,19 @@ function LandingPage() {
                 <p>{item.description}</p>
               </article>
             ))}
+          </div>
+        </section>
+
+        <section className="women-section" aria-labelledby="women-heading">
+          <div className="women-inner section-wrap">
+            <div className="women-copy">
+              <p className="join-kicker">WOMEN-ONLY CIRCLES</p>
+              <h2 id="women-heading">Good company,<br />on your terms.</h2>
+              <p>Meetups hosted by women, for women. From coffee and conversations to new plans around the city, these circles are a space to meet women near you.</p>
+              <p>Only verified women can request to join.</p>
+              <WelkButton onClick={scrollToSignup}>Join the early list <span aria-hidden="true">↗</span></WelkButton>
+            </div>
+            <div className="women-image"><img src={womenOnly} alt="Women sharing tea and conversation" loading="lazy" /></div>
           </div>
         </section>
 
