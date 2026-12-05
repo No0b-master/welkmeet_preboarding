@@ -3,6 +3,7 @@ create table if not exists public.waitlist (
   name text not null check (char_length(trim(name)) between 1 and 100),
   phone text not null check (phone ~ '^[+]?[0-9]{7,15}$'),
   place text not null check (char_length(trim(place)) between 1 and 100),
+  ip_address inet,
   ip_guessed_emirate text check (ip_guessed_emirate is null or char_length(ip_guessed_emirate) between 1 and 100),
   wants_to_host boolean not null default false,
   utm_source varchar(200),

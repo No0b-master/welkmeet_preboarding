@@ -28,14 +28,18 @@ export default {
     const entry = body?.entry;
     const name = typeof entry?.name === 'string' ? entry.name.trim() : '';
     const phone = typeof entry?.phone === 'string' ? entry.phone : '';
+    const email = typeof entry?.email === 'string' ? entry.email.trim() || null : null;
+    const leadTrackingId = entry?.lead_tracking_id ?? null;
+    const visitorSessionId = entry?.visitor_session_id ?? null;
     const place = entry?.place;
     const guess = entry?.ip_guessed_emirate;
     const eventId = body?.event_id;
-    if (!name || name.length > 100 || !/^\+?\d{7,15}$/.test(phone) || !emirates.includes(place) || (guess != null && !emirates.includes(guess)) || typeof entry?.wants_to_host !== 'boolean' || typeof eventId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(eventId)) {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!name || name.length > 100 || !/^\+?\d{7,15}$/.test(phone) || (email !== null && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) || (leadTrackingId !== null && (typeof leadTrackingId !== 'string' || !uuidPattern.test(leadTrackingId))) || (visitorSessionId !== null && (typeof visitorSessionId !== 'string' || !uuidPattern.test(visitorSessionId))) || !emirates.includes(place) || (guess != null && !emirates.includes(guess)) || typeof entry?.wants_to_host !== 'boolean' || typeof eventId !== 'string' || !uuidPattern.test(eventId)) {
       return Response.json({ error: 'Invalid signup details' }, { status: 400 });
     }
     const attribution = Object.fromEntries(utmFields.map((field) => [field, typeof entry[field] === 'string' ? entry[field].trim().slice(0, 200) || null : null]));
-    const { error } = await context.supabase.from('waitlist').insert({ name, phone, place, ip_guessed_emirate: guess ?? null, wants_to_host: entry.wants_to_host, ...attribution });
+    const { error } = await context.supabase.from('waitlist').insert({ name, phone, email, lead_tracking_id: leadTrackingId, visitor_session_id: visitorSessionId, place, ip_guessed_emirate: guess ?? null, wants_to_host: entry.wants_to_host, ...attribution });
     if (error) return Response.json({ code: error.code }, { status: error.code === '23505' ? 409 : 500 });
 
     let metaSent = false;

@@ -59,3 +59,23 @@ test('rejects a pixel mismatch before saving', async () => {
   const response = await handler.fetch(makeRequest({ pixel_id: '99999' }), {});
   assert.equal(response.status, 503);
 });
+
+test('rejects invalid session identifiers and emirate guesses', async () => {
+  assert.equal((await handler.fetch(makeRequest({ entry: { ...entry, visitor_session_id: 'invalid' } }), {})).status, 400);
+  assert.equal((await handler.fetch(makeRequest({ entry: { ...entry, ip_guessed_emirate: 'invalid' } }), {})).status, 400);
+  assert.equal((await handler.fetch(makeRequest({ entry: { ...entry, email: 'invalid' } }), {})).status, 400);
+});
+
+test('preserves optional email and tracking identifiers when saving a lead', async () => {
+  let saved;
+  const context = { supabase: { from: () => ({ insert: async (value) => { saved = value; return { error: null }; } }) } };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{}');
+  try {
+    const response = await handler.fetch(makeRequest({ entry: { ...entry, email: 'person@example.test', lead_tracking_id: eventId, visitor_session_id: eventId } }), context);
+    assert.equal(response.status, 200);
+    assert.equal(saved.email, 'person@example.test');
+    assert.equal(saved.lead_tracking_id, eventId);
+    assert.equal(saved.visitor_session_id, eventId);
+  } finally { globalThis.fetch = originalFetch; }
+});

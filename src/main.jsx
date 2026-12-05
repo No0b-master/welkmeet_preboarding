@@ -4,6 +4,9 @@ import { createClient } from '@supabase/supabase-js';
 import { WelkAccordion, WelkButton, WelkCheckBox, WelkDropDown, WelkInput } from '@welkui/react';
 import { Copy, Mail } from 'lucide-react';
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaTiktok, FaWhatsapp } from 'react-icons/fa';
+import { FaXTwitter } from 'react-icons/fa6';
+import Smartlook from 'smartlook-client';
+import Dashboard from './Dashboard.jsx';
 import '@welkui/react/styles.css';
 import logo from '../assets/logo_transparent.png';
 import favicon from '../assets/logo_yellow_bg.png';
@@ -14,6 +17,8 @@ import womenOnly from '../assets/graphics/Women Only.png';
 import whatsappIcon from '../assets/icons/whatsapp.png';
 import { countries, formatPhone } from './phone.js';
 import { isDuplicateSignup, isSignupFunctionAvailable } from './signup.js';
+import { smartlookKey } from './smartlook.js';
+import { convertLegacyRoute, currentPage, pageUrl } from './routes.js';
 import './styles.css';
 
 const appName = import.meta.env.VITE_APP_NAME?.trim() || 'Welkmeet';
@@ -71,6 +76,24 @@ function getAttribution() {
 }
 
 const attribution = getAttribution();
+const sessionId = (() => {
+  try {
+    const stored = sessionStorage.getItem('welkmeet_session_id');
+    if (stored) return stored;
+    const id = crypto.randomUUID();
+    sessionStorage.setItem('welkmeet_session_id', id);
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+})();
+
+function trackActivity(activity) {
+  if (!supabase) return;
+  void supabase.functions.invoke('track-activity', { body: { session_id: sessionId, ...activity } }).then(({ error }) => {
+    if (error) console.warn('Activity tracking unavailable.');
+  }).catch(() => console.warn('Activity tracking unavailable.'));
+}
 
 const experiences = [
   {
@@ -117,6 +140,7 @@ function SignupForm({ count, refreshCount }) {
   const countryEdited = useRef(false);
   const [signup, setSignup] = useState(null);
   const [copyMessage, setCopyMessage] = useState('');
+  const [leadTrackingId] = useState(() => crypto.randomUUID());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -151,6 +175,7 @@ function SignupForm({ count, refreshCount }) {
     const form = event.currentTarget;
     const data = new FormData(form);
     const name = String(data.get('name') || '').trim();
+    const email = String(data.get('email') || '').trim() || null;
     const rawPhone = String(data.get('phone') || '').trim();
     const phone = formatPhone(countryCode, rawPhone);
     const selectedPlace = String(data.get('place') || '').trim();
@@ -175,7 +200,7 @@ function SignupForm({ count, refreshCount }) {
     setStatus('loading');
     setMessage('');
     try {
-      const entry = { name, phone, place: selectedPlace, ip_guessed_emirate: ipGuessedEmirate, wants_to_host: wantsToHost, ...attribution };
+      const entry = { name, phone, email, lead_tracking_id: leadTrackingId, visitor_session_id: sessionId, place: selectedPlace, ip_guessed_emirate: ipGuessedEmirate, wants_to_host: wantsToHost, ...attribution };
       const eventId = metaPixelId && /^\d+$/.test(metaPixelId) && window.fbq ? crypto.randomUUID() : null;
       const useSignupFunction = eventId && await isSignupFunctionAvailable(supabaseUrl);
       let error;
@@ -207,6 +232,9 @@ function SignupForm({ count, refreshCount }) {
           console.error('Meta browser conversion delivery failed');
         }
       }
+      if (smartlookKey) {
+        try { Smartlook.identify(leadTrackingId, {}); } catch { console.warn('Smartlook identification unavailable.'); }
+      }
       form.reset();
       setSignup({ firstName: name.split(/\s+/)[0], wantsToHost });
       setStatus('success');
@@ -229,8 +257,8 @@ function SignupForm({ count, refreshCount }) {
         {count !== null && <p>You&apos;re one of {count.toLocaleString()} people waiting to meet their people.</p>}
         <p>Know a group that would love this? Share it with your building, office or community chat.</p>
         <div className="share-actions">
-          <WelkButton onClick={() => window.open(whatsappUrl.toString(), '_blank', 'noopener,noreferrer')}><img className="share-icon" src={whatsappIcon} alt="" aria-hidden="true" />Share on WhatsApp</WelkButton>
-          <WelkButton onClick={async () => { try { await navigator.clipboard.writeText(shareMessage); setCopyMessage('Message copied.'); } catch { setCopyMessage('Could not copy the message.'); } }}><Copy className="share-icon" aria-hidden="true" />Copy message</WelkButton>
+          <WelkButton onClick={() => { trackActivity({ kind: 'event', lead_tracking_id: leadTrackingId, event_type: 'whatsapp_share' }); window.open(whatsappUrl.toString(), '_blank', 'noopener,noreferrer'); }}><img className="share-icon" src={whatsappIcon} alt="" aria-hidden="true" />Share on WhatsApp</WelkButton>
+          <WelkButton onClick={async () => { trackActivity({ kind: 'event', lead_tracking_id: leadTrackingId, event_type: 'copy_message' }); try { await navigator.clipboard.writeText(shareMessage); setCopyMessage('Message copied.'); } catch { setCopyMessage('Could not copy the message.'); } }}><Copy className="share-icon" aria-hidden="true" />Copy message</WelkButton>
         </div>
         {copyMessage && <p className="copy-message">{copyMessage}</p>}
         {signup.wantsToHost && <p>Thanks for wanting to host! We&apos;ll message you on WhatsApp{hostResponseHours && /^\d+$/.test(hostResponseHours) ? ` within ${hostResponseHours} hours` : ''}.</p>}
@@ -245,6 +273,7 @@ function SignupForm({ count, refreshCount }) {
     {count !== null && <p className="form-count">{count.toLocaleString()} people are already in. Your people might be next.</p>}
     <form id="signup-form" className="signup-form" onSubmit={handleSubmit}>
       <WelkInput label="Your name" name="name" placeholder="What should we call you?" autoComplete="name" maxLength={100} required />
+      <WelkInput label="Email (optional)" name="email" type="email" placeholder="you@example.com" autoComplete="email" maxLength={254} />
       <div className="phone-field">
         <div className="country-code">
           <WelkDropDown label="Country code" options={countryOptions} value={countryCode} onValueChange={(value) => { countryEdited.current = true; setCountryCode(value); }} searchable />
@@ -253,12 +282,12 @@ function SignupForm({ count, refreshCount }) {
         <WelkInput label="WhatsApp number" name="phone" type="tel" placeholder="50 123 4567" autoComplete="off" maxLength={30} required />
       </div>
       <WelkDropDown label="Where are you based?" name="place" placeholder="Select your emirate" options={emirates} value={place} onValueChange={setPlace} required searchable />
-      <WelkCheckBox label="I want to host meetups" name="wants_to_host" />
+      <WelkCheckBox label="I want to host meetups" name="wants_to_host" onChange={(event) => trackActivity({ kind: 'event', lead_tracking_id: leadTrackingId, event_type: event.target.checked ? 'host_checked' : 'host_unchecked' })} />
       {message && <p className="form-error" role="alert">{message}</p>}
       <WelkButton className="submit-button" type="submit" disabled={status === 'loading'}>
         {status === 'loading' ? 'Adding you...' : 'Count me in'} <span aria-hidden="true">↗</span>
       </WelkButton>
-      <p className="form-note">By joining, you agree to our <a href="#privacy">Privacy Policy</a> and <a href="#terms">Terms</a>, and to hear from us on WhatsApp.</p>
+      <p className="form-note">By joining, you agree to our <a href={pageUrl('privacy', import.meta.env.BASE_URL)}>Privacy Policy</a> and <a href={pageUrl('terms', import.meta.env.BASE_URL)}>Terms</a>, and to hear from us on WhatsApp.</p>
     </form>
     </>
   );
@@ -282,6 +311,7 @@ function Footer() {
     { label: 'Facebook', url: import.meta.env.VITE_FACEBOOK_URL || 'https://www.facebook.com/profile.php?id=61597255109056', icon: FaFacebookF },
     { label: 'LinkedIn', url: import.meta.env.VITE_LINKEDIN_URL || 'https://www.linkedin.com/company/welkmeet/', icon: FaLinkedinIn },
     { label: 'TikTok', url: import.meta.env.VITE_TIKTOK_URL || 'https://www.tiktok.com/@welkmeet', icon: FaTiktok },
+    { label: 'X', url: import.meta.env.VITE_X_URL || 'https://x.com/welkmeet', icon: FaXTwitter },
     { label: 'WhatsApp Channel', url: import.meta.env.VITE_WHATSAPP_CHANNEL_URL, icon: FaWhatsapp },
   ].filter(({ url }) => url);
   const contactEmail = 'hello@welkmeet.com';
@@ -301,7 +331,7 @@ function Footer() {
           <a href={`mailto:${contactEmail}`}><Mail aria-hidden="true" />{contactEmail}</a>
         </div>
       </div>
-      <div className="footer-bottom"><span>© 2026 {appName}</span><nav aria-label="Legal"><a href="#privacy">Privacy</a><a href="#terms">Terms</a></nav></div>
+      <div className="footer-bottom"><span>© 2026 {appName}</span><nav aria-label="Legal"><a href={pageUrl('privacy', import.meta.env.BASE_URL)}>Privacy</a><a href={pageUrl('terms', import.meta.env.BASE_URL)}>Terms</a></nav></div>
     </footer>
   );
 }
@@ -421,21 +451,43 @@ function LandingPage() {
 
 function LegalPage({ type }) {
   const privacy = type === 'privacy';
-  return <><Header legal /><main className="legal-page section-wrap"><p className="eyebrow">{appName.toUpperCase()} / {privacy ? 'PRIVACY' : 'TERMS'}</p><h1>{privacy ? 'Privacy Policy' : 'Terms & Conditions'}</h1>{privacy ? <><p>When you join the early list, we collect your name, WhatsApp number, emirate, and whether you want to host, so we can manage the list and contact you on WhatsApp about {appName}.</p><p>We use FreeIPAPI to suggest your emirate from your IP address. Your browser sends your IP address to FreeIPAPI for this lookup, and we save the suggested emirate alongside your choice.</p><p>We temporarily store campaign tags from the link you used in your browser tab and save them with your signup to understand which campaigns bring people to {appName}.</p><p>When Meta tracking is enabled, Meta receives a signup event, hashed phone number and first name, and available browser and network identifiers to help measure our ads. Meta may use browser cookies for this purpose.</p><p>Signup details are stored with Supabase, our database provider. Please do not submit information about someone else without their permission.</p><p>To request access to or deletion of your information, contact the {appName} team through the channel provided when the service launches.</p></> : <><p>{appName} is in pre-launch. Joining the early list does not guarantee access or a launch date.</p><p>Please provide accurate information and use this website lawfully. The service and its features may change as we build.</p><p>These terms may be updated as {appName} develops.</p></>}<p className="legal-updated">Last updated: December 2026</p></main><Footer /></>;
+  return <><Header legal /><main className="legal-page section-wrap"><p className="eyebrow">{appName.toUpperCase()} / {privacy ? 'PRIVACY' : 'TERMS'}</p><h1>{privacy ? 'Privacy Policy' : 'Terms & Conditions'}</h1>{privacy ? <><p>When you join the early list, we collect your name, WhatsApp number, optional email, emirate, and whether you want to host, so we can manage the list and contact you about {appName}.</p><p>We use FreeIPAPI to suggest your emirate from your IP address. Your browser sends your IP address to FreeIPAPI for this lookup, and we save the suggested emirate alongside your choice.</p><p>We store page visits, IP addresses, campaign tags and a session identifier to understand traffic. We also record interactions with the host checkbox and sharing buttons and link them to your signup when possible.</p><p>When Smartlook is enabled, it records website interactions to help us understand the visitor journey. Form values, email addresses, phone numbers and IP addresses are excluded from the recording settings.</p><p>When Meta tracking is enabled, Meta receives a signup event, hashed phone number and first name, and available browser and network identifiers to help measure our ads. Meta may use browser cookies for this purpose.</p><p>Signup and activity details are stored with Supabase, our database provider. Please do not submit information about someone else without their permission.</p><p>To request access to or deletion of your information, contact <a href="mailto:hello@welkmeet.com">hello@welkmeet.com</a>.</p></> : <><p>{appName} is in pre-launch. Joining the early list does not guarantee access or a launch date.</p><p>Please provide accurate information and use this website lawfully. The service and its features may change as we build.</p><p>These terms may be updated as {appName} develops.</p></>}<p className="legal-updated">Last updated: December 2026</p></main><Footer /></>;
 }
 
 function App() {
-  const [page, setPage] = useState(() => window.location.hash.slice(1));
+  const [page, setPage] = useState(() => currentPage(window.location, import.meta.env.BASE_URL));
 
   useEffect(() => {
     function updatePage() {
-      setPage(window.location.hash.slice(1));
+      convertLegacyRoute(window.location, window.history, import.meta.env.BASE_URL);
+      const nextPage = currentPage(window.location, import.meta.env.BASE_URL);
+      if (nextPage === 'dashboard' && smartlookKey) {
+        try { if (Smartlook.initialized()) Smartlook.pause(); } catch { console.warn('Smartlook pause unavailable.'); }
+      }
+      setPage(nextPage);
       window.scrollTo(0, 0);
     }
     window.addEventListener('hashchange', updatePage);
-    return () => window.removeEventListener('hashchange', updatePage);
+    window.addEventListener('popstate', updatePage);
+    return () => { window.removeEventListener('hashchange', updatePage); window.removeEventListener('popstate', updatePage); };
   }, []);
 
+  useEffect(() => {
+    if (page === 'dashboard') return;
+    const pagePath = window.location.pathname;
+    trackActivity({ kind: 'visit', page_path: pagePath, ...attribution });
+    if (smartlookKey) {
+      try {
+        if (Smartlook.initialized()) { Smartlook.resume(); Smartlook.navigation(pagePath); }
+        else {
+          Smartlook.init(smartlookKey, { region: 'eu' });
+          Smartlook.record({ forms: false, ips: false, emails: false, numbers: false });
+        }
+      } catch { console.warn('Smartlook recording unavailable.'); }
+    }
+  }, [page]);
+
+  if (page === 'dashboard') return <Dashboard client={supabase} appName={appName} />;
   return page === 'privacy' || page === 'terms' ? <LegalPage type={page} /> : <LandingPage />;
 }
 
