@@ -30,6 +30,15 @@ test('uses forwarded IP when the connecting-IP header is unavailable', async () 
   assert.equal(records.at(-1).record.ip_address, '2001:db8::1');
 });
 
+test('skips invalid IP headers and never stores invalid addresses', async () => {
+  const fallback = new Request('https://example.test/track', { method: 'POST', headers: { 'cf-connecting-ip': 'invalid', 'x-real-ip': '192.0.2.9' }, body: JSON.stringify({ kind: 'visit', session_id: sessionId }) });
+  assert.equal((await handler.fetch(fallback)).status, 200);
+  assert.equal(records.at(-1).record.ip_address, '192.0.2.9');
+  const invalid = new Request('https://example.test/track', { method: 'POST', headers: { 'x-forwarded-for': 'invalid' }, body: JSON.stringify({ kind: 'visit', session_id: sessionId }) });
+  assert.equal((await handler.fetch(invalid)).status, 200);
+  assert.equal(records.at(-1).record.ip_address, null);
+});
+
 test('stores valid lead events and rejects invalid activity', async () => {
   const response = await handler.fetch(request({ kind: 'event', session_id: sessionId, lead_tracking_id: leadId, event_type: 'whatsapp_share' }));
   assert.equal(response.status, 200);

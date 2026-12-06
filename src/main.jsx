@@ -312,7 +312,7 @@ function Footer() {
     { label: 'LinkedIn', url: import.meta.env.VITE_LINKEDIN_URL || 'https://www.linkedin.com/company/welkmeet/', icon: FaLinkedinIn },
     { label: 'TikTok', url: import.meta.env.VITE_TIKTOK_URL || 'https://www.tiktok.com/@welkmeet', icon: FaTiktok },
     { label: 'X', url: import.meta.env.VITE_X_URL || 'https://x.com/welkmeet', icon: FaXTwitter },
-    { label: 'WhatsApp Channel', url: import.meta.env.VITE_WHATSAPP_CHANNEL_URL, icon: FaWhatsapp },
+    { label: 'WhatsApp Channel', url: import.meta.env.VITE_WHATSAPP_CHANNEL_URL || 'https://whatsapp.com/channel/0029VbEFOtBHltYERjJkts1P', icon: FaWhatsapp },
   ].filter(({ url }) => url);
   const contactEmail = 'hello@welkmeet.com';
   return (

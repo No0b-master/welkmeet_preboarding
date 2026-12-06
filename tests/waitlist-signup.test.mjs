@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { transformWithEsbuild } from 'vite';
+import { createClient } from '@supabase/supabase-js';
 
 const source = (await readFile(new URL('../supabase/functions/waitlist-signup/index.ts', import.meta.url), 'utf8'))
   .replace("import { withSupabase } from 'npm:@supabase/server@1';", 'const withSupabase = globalThis.testWithSupabase;');
@@ -18,11 +19,12 @@ const makeRequest = (overrides = {}) => new Request('https://example.test/functi
   headers: { 'content-type': 'application/json', 'user-agent': 'test-browser', 'cf-connecting-ip': '192.0.2.1' },
   body: JSON.stringify({ entry, event_id: eventId, pixel_id: '12345', fbp: 'fb.1.123.456', fbc: 'fb.1.123.abc', ...overrides }),
 });
+const makeContext = (insert) => ({ supabase: { from: () => ({ insert: (value) => ({ setHeader: (name, header) => insert(value, name, header) }) }) } });
 
 test('saves before sending a matching server Lead event', async () => {
   const calls = [];
   let event;
-  const context = { supabase: { from: () => ({ insert: async (value) => { calls.push('insert'); assert.equal(value.place, 'Dubai'); return { error: null }; } }) } };
+  const context = makeContext(async (value, name, header) => { calls.push('insert'); assert.equal(value.place, 'Dubai'); assert.equal(name, 'x-welkmeet-origin-ip'); assert.equal(header, '192.0.2.1'); return { error: null }; });
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => { calls.push('meta'); event = JSON.parse(options.body).data[0]; assert.match(url, /v27\.0\/12345\/events$/); return new Response('{}'); };
   try {
@@ -39,14 +41,14 @@ test('saves before sending a matching server Lead event', async () => {
 });
 
 test('rejects duplicate signups before sending a conversion', async () => {
-  const context = { supabase: { from: () => ({ insert: async () => ({ error: { code: '23505' } }) }) } };
+  const context = makeContext(async () => ({ error: { code: '23505' } }));
   const response = await handler.fetch(makeRequest(), context);
   assert.equal(response.status, 409);
   assert.equal((await response.json()).code, '23505');
 });
 
 test('keeps a successful signup successful if Meta is unavailable', async () => {
-  const context = { supabase: { from: () => ({ insert: async () => ({ error: null }) }) } };
+  const context = makeContext(async () => ({ error: null }));
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error('unavailable'); };
   try {
@@ -68,7 +70,7 @@ test('rejects invalid session identifiers and emirate guesses', async () => {
 
 test('preserves optional email and tracking identifiers when saving a lead', async () => {
   let saved;
-  const context = { supabase: { from: () => ({ insert: async (value) => { saved = value; return { error: null }; } }) } };
+  const context = makeContext(async (value) => { saved = value; return { error: null }; });
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response('{}');
   try {
@@ -77,5 +79,34 @@ test('preserves optional email and tracking identifiers when saving a lead', asy
     assert.equal(saved.email, 'person@example.test');
     assert.equal(saved.lead_tracking_id, eventId);
     assert.equal(saved.visitor_session_id, eventId);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('forwards a valid visitor IP or marks it unavailable without using a server IP', async () => {
+  const headers = [];
+  const context = makeContext(async (_value, _name, header) => { headers.push(header); return { error: null }; });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{}');
+  try {
+    const body = JSON.stringify({ entry, event_id: eventId, pixel_id: '12345' });
+    const forwarded = new Request('https://example.test/functions/v1/waitlist-signup', { method: 'POST', headers: { 'cf-connecting-ip': 'invalid', 'x-forwarded-for': '2001:db8::1, 192.0.2.1' }, body });
+    const missing = new Request('https://example.test/functions/v1/waitlist-signup', { method: 'POST', body });
+    assert.equal((await handler.fetch(forwarded, context)).status, 200);
+    assert.equal((await handler.fetch(missing, context)).status, 200);
+    assert.deepEqual(headers, ['2001:db8::1', 'unavailable']);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('sends the original IP header through the Supabase database client', async () => {
+  let sentHeaders;
+  const client = createClient('https://example.test', 'test-key', {
+    auth: { persistSession: false },
+    global: { fetch: async (_url, options) => { sentHeaders = new Headers(options.headers); return new Response(null, { status: 201 }); } },
+  });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{}');
+  try {
+    assert.equal((await handler.fetch(makeRequest(), { supabase: client })).status, 200);
+    assert.equal(sentHeaders.get('x-welkmeet-origin-ip'), '192.0.2.1');
   } finally { globalThis.fetch = originalFetch; }
 });

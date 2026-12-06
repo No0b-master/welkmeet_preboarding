@@ -1,4 +1,5 @@
 import { withSupabase } from 'npm:@supabase/server@1';
+import { isIP } from 'node:net';
 
 const emirates = ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'];
 const utmFields = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
@@ -39,7 +40,11 @@ export default {
       return Response.json({ error: 'Invalid signup details' }, { status: 400 });
     }
     const attribution = Object.fromEntries(utmFields.map((field) => [field, typeof entry[field] === 'string' ? entry[field].trim().slice(0, 200) || null : null]));
-    const { error } = await context.supabase.from('waitlist').insert({ name, phone, email, lead_tracking_id: leadTrackingId, visitor_session_id: visitorSessionId, place, ip_guessed_emirate: guess ?? null, wants_to_host: entry.wants_to_host, ...attribution });
+    const visitorIp = [request.headers.get('cf-connecting-ip'), request.headers.get('x-real-ip'), request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()]
+      .find((address) => address && isIP(address)) || null;
+    const { error } = await context.supabase.from('waitlist')
+      .insert({ name, phone, email, lead_tracking_id: leadTrackingId, visitor_session_id: visitorSessionId, place, ip_guessed_emirate: guess ?? null, wants_to_host: entry.wants_to_host, ...attribution })
+      .setHeader('x-welkmeet-origin-ip', visitorIp || 'unavailable');
     if (error) return Response.json({ code: error.code }, { status: error.code === '23505' ? 409 : 500 });
 
     let metaSent = false;
@@ -50,7 +55,7 @@ export default {
         ph: [await hash(normalizedPhone)],
         fn: [await hash(name.split(/\s+/)[0].toLowerCase())],
       };
-      const ipAddress = request.headers.get('cf-connecting-ip');
+      const ipAddress = visitorIp;
       const userAgent = request.headers.get('user-agent');
       if (ipAddress) userData.client_ip_address = ipAddress;
       if (userAgent) userData.client_user_agent = userAgent;

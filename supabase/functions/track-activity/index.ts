@@ -27,11 +27,12 @@ export default {
     let table;
     let record;
     if (body.kind === 'visit') {
-      const ip = request.headers.get('cf-connecting-ip') || request.headers.get('x-real-ip') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '';
+      const ip = [request.headers.get('cf-connecting-ip'), request.headers.get('x-real-ip'), request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()]
+        .find((address) => address && isIP(address)) || null;
       table = 'dashboard_visits';
       record = {
         session_id: body.session_id,
-        ip_address: isIP(ip) ? ip : null,
+        ip_address: ip,
         page_path: typeof body.page_path === 'string' ? body.page_path.slice(0, 500) : '/',
         ...Object.fromEntries(utmFields.map((field) => [field, typeof body[field] === 'string' ? body[field].trim().slice(0, 200) || null : null])),
       };

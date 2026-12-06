@@ -8,6 +8,9 @@ create index if not exists waitlist_session_missing_ip_idx
 create or replace function public.capture_waitlist_ip()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
+declare
+  request_headers jsonb;
+  candidate text;
 begin
   new.ip_address := null;
   if new.visitor_session_id is not null then
@@ -17,6 +20,31 @@ begin
     where visit.session_id = new.visitor_session_id and visit.ip_address is not null
     order by visit.created_at desc, visit.id desc
     limit 1;
+  end if;
+  if new.ip_address is null then
+    begin
+      request_headers := coalesce(nullif(pg_catalog.current_setting('request.headers', true), '')::jsonb, '{}'::jsonb);
+      foreach candidate in array case
+        when request_headers ? 'x-welkmeet-origin-ip' then array[request_headers ->> 'x-welkmeet-origin-ip']
+        else array[
+          request_headers ->> 'cf-connecting-ip',
+          request_headers ->> 'x-real-ip',
+          pg_catalog.split_part(request_headers ->> 'x-forwarded-for', ',', 1)
+        ]
+      end loop
+        candidate := pg_catalog.btrim(candidate);
+        if candidate ~ '^[0-9a-fA-F:.]+$' then
+          begin
+            new.ip_address := candidate::inet;
+            exit;
+          exception when invalid_text_representation then
+            null;
+          end;
+        end if;
+      end loop;
+    exception when invalid_text_representation then
+      null;
+    end;
   end if;
   return new;
 end;
