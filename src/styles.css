@@ -17,7 +17,7 @@ a{color:inherit}
 .uae-flag{display:inline-block;flex:none;width:36px;height:24px;border:2px solid #20251f;box-shadow:2px 2px 0 #20251f;background:linear-gradient(to right,#e33830 0 25%,transparent 25%),linear-gradient(to bottom,#16844b 0 33.33%,#fff 33.33% 66.66%,#20251f 66.66%)}
 .hero-flag{display:none}
 .eyebrow-dot{width:8px;height:8px;background:#f17665;border-radius:50%;display:inline-block}
-.hero{min-height:max(610px,min(790px,calc(100svh - 120px)));height:auto;position:relative;background:linear-gradient(90deg,rgba(18,27,22,.80) 0%,rgba(18,27,22,.56) 42%,rgba(18,27,22,.04) 100%),url('../assets/graphics/Hero.png') center 43%/cover;color:#fff;display:flex;align-items:center}
+.hero{min-height:max(610px,min(790px,calc(100svh - 120px)));height:auto;position:relative;background:linear-gradient(90deg,rgba(18,27,22,.80) 0%,rgba(18,27,22,.56) 42%,rgba(18,27,22,.04) 100%),url('../assets/graphics/Hero.webp') center 43%/cover;color:#fff;display:flex;align-items:center}
 .hero-content{width:min(720px,88%);margin-left:8%;padding:55px 0}
 .eyebrow{display:flex;align-items:center;gap:9px;margin:0 0 25px}
 .hero .eyebrow-dot{background:#f8ed55}
