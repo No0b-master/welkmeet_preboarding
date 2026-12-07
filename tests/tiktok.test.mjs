@@ -40,7 +40,7 @@ test('tracks landing views once per navigation, including Strict Mode replays', 
   assert.equal(views.length, 3);
   for (const [, event, params] of views) {
     assert.equal(event, 'ViewContent');
-    assert.equal(JSON.stringify(params), '{"content_name":"WelkMeet Waitlist"}');
+    assert.equal(JSON.stringify(params), '{"contents":[{"content_id":"welkmeet-waitlist","content_type":"product","content_name":"WelkMeet Waitlist"}]}');
   }
 });
 
@@ -65,7 +65,7 @@ test('queues one Lead per confirmed registration and sends no personal parameter
   context.trackTikTokLead('new-registration', true);
   const leads = window.ttq.filter(([method, event]) => method === 'track' && event === 'Lead');
   assert.equal(leads.length, 1);
-  assert.equal(JSON.stringify(leads[0]), '["track","Lead",{"content_name":"WelkMeet Waitlist"},{"event_id":"new-registration"}]');
+  assert.equal(JSON.stringify(leads[0]), '["track","Lead",{"contents":[{"content_id":"welkmeet-waitlist","content_type":"product","content_name":"WelkMeet Waitlist"}]},{"event_id":"new-registration"}]');
 });
 
 test('tracking errors are logged without breaking signup', () => {

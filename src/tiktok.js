@@ -1,6 +1,8 @@
 let lastPage;
 const trackedLeads = new Set();
-const content = { content_name: 'WelkMeet Waitlist' };
+const content = {
+  contents: [{ content_id: 'welkmeet-waitlist', content_type: 'product', content_name: 'WelkMeet Waitlist' }],
+};
 
 function track(event, eventId) {
   if (typeof window.ttq?.track !== 'function') {
