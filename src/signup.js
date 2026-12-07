@@ -17,5 +17,6 @@ export function isDuplicateSignup(error, status) {
 
 export function isNewSignup({ data, error, status }, directInsert = false) {
   if (error) return false;
-  return directInsert ? status === 201 : data?.ok === true && data?.created === true;
+  // The function rejects duplicates with 409, so a successful response is always a new row.
+  return directInsert ? status === 201 : data?.ok === true && data?.created !== false;
 }

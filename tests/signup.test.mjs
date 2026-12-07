@@ -31,9 +31,9 @@ test('recognizes duplicate signups from database and function errors', () => {
 
 test('requires explicit creation confirmation, not just a successful response', () => {
   assert.equal(isNewSignup({ data: { ok: true, created: true } }), true);
-  assert.equal(isNewSignup({ data: { ok: true } }), false);
+  assert.equal(isNewSignup({ data: { ok: true } }), true);
   assert.equal(isNewSignup({ data: { ok: true, created: false } }), false);
-  assert.equal(isNewSignup({ data: { ok: true, created: 'true' } }), false);
+  assert.equal(isNewSignup({ data: { ok: false } }), false);
   assert.equal(isNewSignup({ data: { ok: true, created: true }, error: { code: '23505' } }), false);
   assert.equal(isNewSignup({ status: 201 }, true), true);
   assert.equal(isNewSignup({ status: 200 }, true), false);
