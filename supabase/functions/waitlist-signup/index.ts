@@ -47,7 +47,7 @@ export default {
       .setHeader('x-welkmeet-origin-ip', visitorIp || 'unavailable');
     if (error) return Response.json({ code: error.code }, { status: error.code === '23505' ? 409 : 500 });
 
-    if (!metaConfigured) return Response.json({ ok: true, meta_sent: false });
+    if (!metaConfigured) return Response.json({ ok: true, created: true, meta_sent: false });
 
     let metaSent = false;
     try {
@@ -74,6 +74,6 @@ export default {
       metaSent = false;
     }
     if (!metaSent) console.error('Meta conversion delivery failed');
-    return Response.json({ ok: true, meta_sent: metaSent });
+    return Response.json({ ok: true, created: true, meta_sent: metaSent });
   }),
 };

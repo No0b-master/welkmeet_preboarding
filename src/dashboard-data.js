@@ -12,6 +12,20 @@ export async function loadTable(client, table) {
   }
 }
 
+export function paginateRows(rows, requestedPage) {
+  const pageSize = 10;
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const page = Math.min(Math.max(1, requestedPage), totalPages);
+  const offset = (page - 1) * pageSize;
+  return {
+    rows: rows.slice(offset, offset + pageSize),
+    page,
+    totalPages,
+    start: rows.length ? offset + 1 : 0,
+    end: Math.min(offset + pageSize, rows.length),
+  };
+}
+
 export function buildDashboardData(leads, visits, events) {
   const groups = new Map();
   const sessionIps = new Map();

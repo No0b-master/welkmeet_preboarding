@@ -29,7 +29,7 @@ test('saves before sending a matching server Lead event', async () => {
   globalThis.fetch = async (url, options) => { calls.push('meta'); event = JSON.parse(options.body).data[0]; assert.match(url, /v27\.0\/12345\/events$/); return new Response('{}'); };
   try {
     const response = await handler.fetch(makeRequest(), context);
-    assert.deepEqual(await response.json(), { ok: true, meta_sent: true });
+    assert.deepEqual(await response.json(), { ok: true, created: true, meta_sent: true });
     assert.deepEqual(calls, ['insert', 'meta']);
     assert.equal(event.event_id, eventId);
     assert.equal(event.user_data.ph[0], createHash('sha256').update('971501234567').digest('hex'));
@@ -47,13 +47,27 @@ test('rejects duplicate signups before sending a conversion', async () => {
   assert.equal((await response.json()).code, '23505');
 });
 
+test('never confirms creation for failed inserts, including phone or email conflicts', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { assert.fail('Failed inserts must not send conversions'); };
+  try {
+    for (const code of ['23505', '42501', '08006']) {
+      const response = await handler.fetch(makeRequest(), makeContext(async () => ({ error: { code } })));
+      const body = await response.json();
+      assert.equal(response.status, code === '23505' ? 409 : 500);
+      assert.notEqual(body.created, true);
+      assert.notEqual(body.ok, true);
+    }
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test('keeps a successful signup successful if Meta is unavailable', async () => {
   const context = makeContext(async () => ({ error: null }));
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error('unavailable'); };
   try {
     const response = await handler.fetch(makeRequest(), context);
-    assert.deepEqual(await response.json(), { ok: true, meta_sent: false });
+    assert.deepEqual(await response.json(), { ok: true, created: true, meta_sent: false });
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -65,7 +79,7 @@ test('saves the signup without Meta when the access token is missing', async () 
   try {
     let saved = false;
     const response = await handler.fetch(makeRequest({ pixel_id: '99999' }), makeContext(async () => { saved = true; return { error: null }; }));
-    assert.deepEqual(await response.json(), { ok: true, meta_sent: false });
+    assert.deepEqual(await response.json(), { ok: true, created: true, meta_sent: false });
     assert.equal(saved, true);
   } finally {
     globalThis.Deno.env = originalEnv;

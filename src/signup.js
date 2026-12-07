@@ -14,3 +14,8 @@ export async function isSignupFunctionAvailable(supabaseUrl) {
 export function isDuplicateSignup(error, status) {
   return error?.code === '23505' || status === 409 || error?.context?.status === 409;
 }
+
+export function isNewSignup({ data, error, status }, directInsert = false) {
+  if (error) return false;
+  return directInsert ? status === 201 : data?.ok === true && data?.created === true;
+}

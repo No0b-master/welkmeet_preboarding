@@ -16,7 +16,8 @@ import yourKindOfFun from '../assets/graphics/Your Kind of fun.png';
 import womenOnly from '../assets/graphics/Women Only.png';
 import whatsappIcon from '../assets/icons/whatsapp.png';
 import { countries, formatPhone } from './phone.js';
-import { isDuplicateSignup, isSignupFunctionAvailable } from './signup.js';
+import { isDuplicateSignup, isNewSignup, isSignupFunctionAvailable } from './signup.js';
+import { trackTikTokLead, trackTikTokPage } from './tiktok.js';
 import { smartlookKey } from './smartlook.js';
 import { convertLegacyRoute, currentPage, pageUrl } from './routes.js';
 import './styles.css';
@@ -141,6 +142,7 @@ function SignupForm({ count, refreshCount }) {
   const [signup, setSignup] = useState(null);
   const [copyMessage, setCopyMessage] = useState('');
   const [leadTrackingId] = useState(() => crypto.randomUUID());
+  const submissionPending = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -170,7 +172,7 @@ function SignupForm({ count, refreshCount }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (status === 'loading') return;
+    if (submissionPending.current || status === 'success') return;
 
     const form = event.currentTarget;
     const data = new FormData(form);
@@ -197,14 +199,17 @@ function SignupForm({ count, refreshCount }) {
       return;
     }
 
+    submissionPending.current = true;
     setStatus('loading');
     setMessage('');
     try {
       const entry = { name, phone, email, lead_tracking_id: leadTrackingId, visitor_session_id: sessionId, place: selectedPlace, ip_guessed_emirate: ipGuessedEmirate, wants_to_host: wantsToHost, ...attribution };
-      const eventId = metaPixelId && /^\d+$/.test(metaPixelId) && window.fbq ? crypto.randomUUID() : null;
-      const useSignupFunction = eventId && await isSignupFunctionAvailable(supabaseUrl);
+      const eventId = crypto.randomUUID();
+      const metaTracking = metaPixelId && /^\d+$/.test(metaPixelId) && window.fbq;
+      const useSignupFunction = metaTracking && await isSignupFunctionAvailable(supabaseUrl);
       let error;
       let status;
+      let created = false;
       if (useSignupFunction) {
         const cookies = Object.fromEntries(document.cookie.split('; ').map((cookie) => {
           const separator = cookie.indexOf('=');
@@ -212,33 +217,31 @@ function SignupForm({ count, refreshCount }) {
         }));
         const response = await supabase.functions.invoke('waitlist-signup', { body: { entry, event_id: eventId, pixel_id: metaPixelId, fbp: cookies._fbp, fbc: cookies._fbc } });
         error = response.error;
+        created = isNewSignup(response);
         if (error?.context instanceof Response) {
           const details = await error.context.json().catch(() => ({}));
           if (details.code === '23505') error.code = details.code;
         }
       } else {
-        if (eventId) console.warn('Signup function unavailable; server-side conversion was not sent.');
-        ({ error, status } = await supabase.from('waitlist').insert(entry));
+        if (metaTracking) console.warn('Signup function unavailable; server-side conversion was not sent.');
+        const response = await supabase.from('waitlist').insert(entry);
+        ({ error, status } = response);
+        created = isNewSignup(response, true);
       }
       if (error) {
         setStatus('error');
-        setMessage(isDuplicateSignup(error, status) ? 'This phone number is already registered.' : 'Something went wrong. Please try again.');
+        setMessage(isDuplicateSignup(error, status) ? 'This phone number or email is already registered.' : 'Something went wrong. Please try again.');
         return;
       }
-      if (eventId) {
+      if (metaTracking) {
         try {
           window.fbq('track', 'Lead', { content_name: 'waitlist', emirate: selectedPlace, wants_to_host: wantsToHost }, { eventID: eventId });
         } catch {
           console.error('Meta browser conversion delivery failed');
         }
       }
-      if (window.ttq) {
-        try {
-          window.ttq.track('CompleteRegistration', { content_name: 'waitlist' }, { event_id: crypto.randomUUID() });
-        } catch {
-          console.error('TikTok conversion delivery failed');
-        }
-      }
+      if (!created) console.warn('Signup response did not confirm a new registration; TikTok Lead was not sent.');
+      trackTikTokLead(eventId, created);
       if (smartlookKey) {
         try { Smartlook.identify(leadTrackingId, {}); } catch { console.warn('Smartlook identification unavailable.'); }
       }
@@ -249,6 +252,8 @@ function SignupForm({ count, refreshCount }) {
     } catch {
       setStatus('error');
       setMessage('Could not connect. Please check your connection and try again.');
+    } finally {
+      submissionPending.current = false;
     }
   }
 
@@ -480,6 +485,7 @@ function App() {
   }, []);
 
   useEffect(() => {
+    trackTikTokPage(page);
     if (page === 'dashboard') return;
     const pagePath = window.location.pathname;
     trackActivity({ kind: 'visit', page_path: pagePath, ...attribution });

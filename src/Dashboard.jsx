@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Download, ExternalLink, LogOut, RefreshCw, Search } from 'lucide-react';
-import { buildDashboardData, loadTable, toCsv } from './dashboard-data.js';
+import { buildDashboardData, loadTable, paginateRows, toCsv } from './dashboard-data.js';
 
 function downloadCsv(filename, rows, columns) {
   const url = URL.createObjectURL(new Blob(['\ufeff', toCsv(rows, columns)], { type: 'text/csv;charset=utf-8' }));
@@ -35,6 +35,41 @@ const sessionColumns = [
   ['Host clicked', (session) => session.hostClicked ? 'Yes' : 'No'], ['WhatsApp clicks', (session) => session.whatsapp],
   ['Copy clicks', (session) => session.copy], ['Last seen', (session) => session.lastSeen],
 ].map(([label, value]) => ({ label, value }));
+
+const campaignColumns = [
+  ['UTM source', (campaign) => campaign.source], ['UTM campaign', (campaign) => campaign.campaign],
+  ['Visits', (campaign) => campaign.visits.toLocaleString()],
+  ['Unique IPs', (campaign) => campaign.uniqueVisitors.toLocaleString()],
+  ['Leads', (campaign) => campaign.leads.toLocaleString()],
+].map(([label, value]) => ({ label, value }));
+
+function DashboardTable({ rows, columns, label, emptyMessage, className = '' }) {
+  const [requestedPage, setPage] = useState(1);
+  const { rows: pageRows, page, totalPages, start, end } = paginateRows(rows, requestedPage);
+
+  useEffect(() => { setPage(page); }, [page]);
+
+  return <>
+    <div className="dashboard-table-wrap"><table className={`dashboard-table ${className}`} aria-label={label}>
+      <thead><tr>{columns.map(({ label: heading }) => <th key={heading}>{heading}</th>)}</tr></thead>
+      <tbody>{pageRows.map((row) => <tr key={row.id ?? row.sessionId ?? JSON.stringify([row.source, row.campaign])}>
+        {columns.map(({ label: heading, value }) => {
+          const cell = value(row);
+          return <td key={heading}>{cell || cell === 0 ? cell : '—'}</td>;
+        })}
+      </tr>)}
+      {!rows.length && <tr><td colSpan={columns.length}>{emptyMessage}</td></tr>}</tbody>
+    </table></div>
+    <nav className="dashboard-pagination" aria-label={`${label} pagination`}>
+      <span role="status">Showing {start.toLocaleString()}–{end.toLocaleString()} of {rows.length.toLocaleString()}</span>
+      <div className="dashboard-pagination-controls">
+        <button className="dashboard-action" type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+        <span>Page {page.toLocaleString()} of {totalPages.toLocaleString()}</span>
+        <button className="dashboard-action" type="button" disabled={page === totalPages} onClick={() => setPage(page + 1)}>Next</button>
+      </div>
+    </nav>
+  </>;
+}
 
 export default function Dashboard({ client, appName }) {
   const [session, setSession] = useState(null);
@@ -158,18 +193,18 @@ export default function Dashboard({ client, appName }) {
             <div className="dashboard-section-heading"><div><p className="dashboard-kicker">01 / TRAFFIC</p><h2 id="traffic-heading">Traffic overview</h2></div><div className="dashboard-actions"><a className="dashboard-action" href="https://app.smartlook.com/" target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> Smartlook</a><button className="dashboard-action" type="button" onClick={() => downloadCsv('welkmeet-visits.csv', data.visits, visitColumns)}><Download size={16} /> Export visits</button><button className="dashboard-action" type="button" onClick={() => downloadCsv('welkmeet-events.csv', data.events, eventColumns)}><Download size={16} /> Export events</button></div></div>
             <div className="dashboard-stats"><div><span>Page visits</span><strong>{data.visits.length.toLocaleString()}</strong></div><div><span>Unique visitors by IP</span><strong>{data.uniqueVisitors.toLocaleString()}</strong></div><div><span>Leads</span><strong>{data.leads.length.toLocaleString()}</strong></div><div><span>Open to host</span><strong>{data.leads.filter((lead) => lead.wants_to_host).length.toLocaleString()}</strong></div></div>
             <p className="dashboard-note">Unique visitors are distinct IP addresses; shared networks can represent multiple people. {data.visitsWithoutIp.toLocaleString()} visits have no recorded IP. Lead totals exclude 317 signups held outside this database; historical leads may not have activity data.</p>
-            <div className="dashboard-table-wrap"><table className="dashboard-table"><thead><tr><th>UTM source</th><th>UTM campaign</th><th>Visits</th><th>Unique IPs</th><th>Leads</th></tr></thead><tbody>{data.campaigns.map((campaign) => <tr key={JSON.stringify([campaign.source, campaign.campaign])}><td>{campaign.source}</td><td>{campaign.campaign}</td><td>{campaign.visits.toLocaleString()}</td><td>{campaign.uniqueVisitors.toLocaleString()}</td><td>{campaign.leads.toLocaleString()}</td></tr>)}{!data.campaigns.length && <tr><td colSpan={5}>No traffic or leads recorded yet.</td></tr>}</tbody></table></div>
+            <DashboardTable rows={data.campaigns} columns={campaignColumns} label="Traffic overview" emptyMessage="No traffic or leads recorded yet." />
             <div className="dashboard-sessions">
               <div className="dashboard-section-heading"><h3>Visitor sessions <span>{filteredSessions.length.toLocaleString()}</span></h3><button className="dashboard-action" type="button" onClick={() => downloadCsv('welkmeet-sessions.csv', filteredSessions, sessionColumns)}><Download size={16} /> Export sessions</button></div>
               <p className="dashboard-note">Sessions group activity in the same browser tab and can include visitors who have not signed up.</p>
               <div className="dashboard-filters"><label className="dashboard-search"><Search size={18} /><span className="dashboard-sr-only">Search visitor sessions</span><input type="search" placeholder="Search IP, source, campaign or lead" value={visitorQuery} onChange={(event) => setVisitorQuery(event.target.value)} /></label></div>
-              <div className="dashboard-table-wrap"><table className="dashboard-table"><thead><tr>{sessionColumns.map(({ label }) => <th key={label}>{label}</th>)}</tr></thead><tbody>{filteredSessions.map((item) => <tr key={item.sessionId}>{sessionColumns.map(({ label, value }) => <td key={label}>{value(item) || value(item) === 0 ? value(item) : '—'}</td>)}</tr>)}{!filteredSessions.length && <tr><td colSpan={sessionColumns.length}>No visitor sessions match this search.</td></tr>}</tbody></table></div>
+              <DashboardTable key={visitorQuery} rows={filteredSessions} columns={sessionColumns} label="Visitor sessions" emptyMessage="No visitor sessions match this search." />
             </div>
           </section>
           <section className="dashboard-leads" aria-labelledby="leads-heading">
             <div className="dashboard-section-heading"><div><p className="dashboard-kicker">02 / PEOPLE</p><h2 id="leads-heading">Leads <span>{filteredLeads.length.toLocaleString()}</span></h2></div><button className="dashboard-action" type="button" onClick={() => downloadCsv('welkmeet-leads.csv', filteredLeads, leadColumns)}><Download size={16} /> Export filtered leads</button></div>
             <div className="dashboard-filters"><label className="dashboard-search"><Search size={18} /><span className="dashboard-sr-only">Search leads</span><input type="search" placeholder="Search name, phone, email or UTM" value={query} onChange={(event) => setQuery(event.target.value)} /></label><label><span className="dashboard-sr-only">Filter by source</span><select value={source} onChange={(event) => setSource(event.target.value)}><option value="">All sources</option>{sources.map((item) => <option key={item} value={item}>{item}</option>)}</select></label><label><span className="dashboard-sr-only">Filter by intent</span><select value={intent} onChange={(event) => setIntent(event.target.value)}><option value="all">All intent</option><option value="host">Open to host</option><option value="clicked">Clicked host</option><option value="shared">Shared on WhatsApp</option><option value="copied">Copied message</option></select></label></div>
-            <div className="dashboard-table-wrap"><table className="dashboard-table dashboard-lead-table"><thead><tr>{leadColumns.map(({ label }) => <th key={label}>{label}</th>)}</tr></thead><tbody>{filteredLeads.map((lead) => <tr key={lead.id}>{leadColumns.map(({ label, value }) => <td key={label}>{value(lead) || value(lead) === 0 ? value(lead) : '—'}</td>)}</tr>)}{!filteredLeads.length && <tr><td colSpan={leadColumns.length}>No leads match these filters.</td></tr>}</tbody></table></div>
+            <DashboardTable key={JSON.stringify([query, source, intent])} rows={filteredLeads} columns={leadColumns} label="Leads" className="dashboard-lead-table" emptyMessage="No leads match these filters." />
           </section>
         </>}
       </main>

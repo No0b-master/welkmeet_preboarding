@@ -1,6 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildDashboardData, loadTable, toCsv } from '../src/dashboard-data.js';
+import { buildDashboardData, loadTable, paginateRows, toCsv } from '../src/dashboard-data.js';
+
+test('paginates dashboard rows in groups of ten without changing the source', () => {
+  const rows = Array.from({ length: 25 }, (_, id) => ({ id }));
+  const first = paginateRows(rows, 1);
+  const second = paginateRows(rows, 2);
+  const last = paginateRows(rows, 3);
+  assert.deepEqual(first, { rows: rows.slice(0, 10), page: 1, totalPages: 3, start: 1, end: 10 });
+  assert.deepEqual(second, { rows: rows.slice(10, 20), page: 2, totalPages: 3, start: 11, end: 20 });
+  assert.deepEqual(last, { rows: rows.slice(20), page: 3, totalPages: 3, start: 21, end: 25 });
+  assert.equal(rows.length, 25);
+});
+
+test('handles empty tables, exact page boundaries and shrinking filtered results', () => {
+  assert.deepEqual(paginateRows([], 3), { rows: [], page: 1, totalPages: 1, start: 0, end: 0 });
+  const rows = Array.from({ length: 20 }, (_, id) => ({ id }));
+  assert.equal(paginateRows(rows, 2).rows.length, 10);
+  assert.equal(paginateRows(rows, 3).page, 2);
+  assert.equal(paginateRows(rows, 0).page, 1);
+  assert.deepEqual(paginateRows(rows.slice(0, 3), 2), { rows: rows.slice(0, 3), page: 1, totalPages: 1, start: 1, end: 3 });
+});
 
 test('loads every row even when the server applies a smaller page limit', async () => {
   const source = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }];

@@ -13,6 +13,8 @@ For an existing waitlist, run `supabase/migrate_v3.sql` in the Supabase SQL edit
 
 ## Leads dashboard
 
+Traffic overview, visitor sessions, and leads tables each show 10 entries per page with independent Previous/Next controls. Changing a table's search or filters returns it to page 1. Summary totals and CSV exports still include all matching records, not just the current page.
+
 Before deploying the updated frontend, run `supabase/migrate_dashboard.sql` in the Supabase SQL editor after the existing schema and migrations. This adds optional email and tracking identifiers to signups, private visit and event tables, and admin-only read policies. The new form requires these columns; deploying it before the migration will break signups. Then run `supabase/migrate_waitlist_ip.sql` to add the waitlist IP column and capture IPs from visits or signup request headers. Rerun it if you applied an earlier version of the migration. Deploy both functions: `supabase functions deploy track-activity` and `supabase functions deploy waitlist-signup`. The tracking function uses the Supabase-provided `SUPABASE_SERVICE_ROLE_KEY` server-side; never expose it in Vite or the browser. Confirm both functions are deployed to the same project as the site.
 
 Create an admin user in Supabase Authentication with an email and password. Supabase Auth stores the password securely; the private `admin_users` table stores only the linked user ID and email, not the password. In the SQL editor, allowlist that existing user (replace the example email with the actual admin account):
@@ -42,6 +44,18 @@ Add campaign parameters to your ad links, for example `https://your-domain.com/?
 5. Push to `main` or run the Deploy to GitHub Pages workflow manually from the Actions tab. The site is built for the root of your custom domain.
 
 The root-path build requires the custom domain to be configured. To use the default `https://no0b-master.github.io/welkmeet_preboarding/` address instead, change `SITE_BASE_PATH` in `.github/workflows/deploy.yml` to `/welkmeet_preboarding/`. Before launching, review the privacy policy and terms with your legal team, add a real privacy contact, configure abuse protection, and connect your domain.
+
+## TikTok waitlist tracking
+
+The existing root HTML Pixel uses ID `DCAVOARC77U56QARDHTG`; do not add another base snippet. It queues the initial PageView, and public client-side route changes queue subsequent PageViews. `ViewContent` fires once on each landing-page visit (not legal or dashboard views). `Lead` replaces `CompleteRegistration` and fires only after the browser receives explicit creation confirmation: `{ ok: true, created: true }` from the signup function, or HTTP 201 from the existing plain database insert fallback. HTTP 200 without `created: true`, errors, and duplicates do not send TikTok Leads. Both events use only `content_name: 'WelkMeet Waitlist'`; Leads also have a random event ID for deduplication. No form values are passed to TikTok. The synchronous submission lock and event-ID guard prevent repeat callbacks and React effect replays from inflating events. Blocked scripts or interrupted connections can still prevent browser event delivery; delivery is not guaranteed or retried.
+
+Before deploying the frontend:
+
+1. Apply `supabase/migrate_waitlist_email_unique.sql` after the dashboard migration. It prevents concurrent duplicate nonblank emails, case-insensitively and ignoring surrounding whitespace, while preserving the existing phone uniqueness rule and optional email field. If existing duplicate emails make index creation fail, resolve those records with the data owner and rerun; this migration does not delete or merge leads.
+2. Deploy `supabase/functions/waitlist-signup` to add the backward-compatible `created: true` response field. Existing clients retain HTTP 200, `ok`, and `meta_sent`. Creation is confirmed only after a plain insert succeeds, independent of Meta delivery. Older functions still accept signups but the updated frontend deliberately suppresses unconfirmed TikTok Leads.
+3. Build and deploy the frontend normally. No TikTok secret or new environment variable is required. Existing dashboard tracking exclusions are preserved, including initialization when navigating back to a public page.
+
+Run `node --test tests/signup.test.mjs tests/waitlist-signup.test.mjs tests/tiktok.test.mjs` and `npm run build`. In TikTok Events Manager, select this Pixel and open **Test Events**, launch the deployed site from its test-browser flow, and confirm one PageView and one ViewContent with the correct content name. Submit an authorized new test registration and confirm one Lead; retry the same phone, retry its email with a different phone, and test a failed request: none should send another Lead. Verify navigation away/back and console/network requests with TikTok Pixel Helper. Disable any Events Manager automatic/Event Builder rules that also emit these conversions to avoid overlapping rules. Review automatic advanced matching and data-collection settings separately; application custom parameters contain no personal data. Events Manager visibility and automatic rules require access to the TikTok account and cannot be established by local tests.
 
 ## Meta and public links
 
