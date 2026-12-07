@@ -14,7 +14,7 @@ export default {
     if (request.method !== 'POST') return Response.json({ error: 'Method not allowed' }, { status: 405 });
     const pixelId = Deno.env.get('META_PIXEL_ID');
     const token = Deno.env.get('META_ACCESS_TOKEN');
-    if (!pixelId || !/^\d+$/.test(pixelId) || !token) return Response.json({ error: 'Meta tracking is not configured' }, { status: 503 });
+    const metaConfigured = Boolean(pixelId && /^\d+$/.test(pixelId) && token);
 
     let body;
     try {
@@ -24,7 +24,7 @@ export default {
     } catch {
       return Response.json({ error: 'Invalid request' }, { status: 400 });
     }
-    if (body?.pixel_id !== pixelId) return Response.json({ error: 'Meta pixel configuration mismatch' }, { status: 503 });
+    if (metaConfigured && body?.pixel_id !== pixelId) return Response.json({ error: 'Meta pixel configuration mismatch' }, { status: 503 });
 
     const entry = body?.entry;
     const name = typeof entry?.name === 'string' ? entry.name.trim() : '';
@@ -46,6 +46,8 @@ export default {
       .insert({ name, phone, email, lead_tracking_id: leadTrackingId, visitor_session_id: visitorSessionId, place, ip_guessed_emirate: guess ?? null, wants_to_host: entry.wants_to_host, ...attribution })
       .setHeader('x-welkmeet-origin-ip', visitorIp || 'unavailable');
     if (error) return Response.json({ code: error.code }, { status: error.code === '23505' ? 409 : 500 });
+
+    if (!metaConfigured) return Response.json({ ok: true, meta_sent: false });
 
     let metaSent = false;
     try {

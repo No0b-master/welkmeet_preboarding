@@ -57,6 +57,22 @@ test('keeps a successful signup successful if Meta is unavailable', async () => 
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('saves the signup without Meta when the access token is missing', async () => {
+  const originalEnv = globalThis.Deno.env;
+  globalThis.Deno.env = { get: (name) => ({ META_PIXEL_ID: '12345' })[name] };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('Meta should not be called'); };
+  try {
+    let saved = false;
+    const response = await handler.fetch(makeRequest({ pixel_id: '99999' }), makeContext(async () => { saved = true; return { error: null }; }));
+    assert.deepEqual(await response.json(), { ok: true, meta_sent: false });
+    assert.equal(saved, true);
+  } finally {
+    globalThis.Deno.env = originalEnv;
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('rejects a pixel mismatch before saving', async () => {
   const response = await handler.fetch(makeRequest({ pixel_id: '99999' }), {});
   assert.equal(response.status, 503);
