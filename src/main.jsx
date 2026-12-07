@@ -31,7 +31,7 @@ const verificationDetails = import.meta.env.VITE_VERIFICATION_DETAILS?.trim();
 const meetupMin = import.meta.env.VITE_MEETUP_MIN?.trim();
 const meetupMax = import.meta.env.VITE_MEETUP_MAX?.trim();
 const existingSignupCount = 317;
-if (metaPixelId && /^\d+$/.test(metaPixelId)) {
+if (metaPixelId && /^\d+$/.test(metaPixelId) && currentPage(window.location, import.meta.env.BASE_URL) !== 'dashboard') {
   const pixel = window.fbq = function (...args) {
     if (pixel.callMethod) pixel.callMethod(...args);
     else pixel.queue.push(args);
@@ -230,6 +230,13 @@ function SignupForm({ count, refreshCount }) {
           window.fbq('track', 'Lead', { content_name: 'waitlist', emirate: selectedPlace, wants_to_host: wantsToHost }, { eventID: eventId });
         } catch {
           console.error('Meta browser conversion delivery failed');
+        }
+      }
+      if (window.ttq) {
+        try {
+          window.ttq.track('CompleteRegistration', { content_name: 'waitlist' }, { event_id: crypto.randomUUID() });
+        } catch {
+          console.error('TikTok conversion delivery failed');
         }
       }
       if (smartlookKey) {
@@ -451,7 +458,7 @@ function LandingPage() {
 
 function LegalPage({ type }) {
   const privacy = type === 'privacy';
-  return <><Header legal /><main className="legal-page section-wrap"><p className="eyebrow">{appName.toUpperCase()} / {privacy ? 'PRIVACY' : 'TERMS'}</p><h1>{privacy ? 'Privacy Policy' : 'Terms & Conditions'}</h1>{privacy ? <><p>When you join the early list, we collect your name, WhatsApp number, optional email, emirate, and whether you want to host, so we can manage the list and contact you about {appName}.</p><p>We use FreeIPAPI to suggest your emirate from your IP address. Your browser sends your IP address to FreeIPAPI for this lookup, and we save the suggested emirate alongside your choice.</p><p>We store page visits, IP addresses, campaign tags and a session identifier to understand traffic. We also record interactions with the host checkbox and sharing buttons and link them to your signup when possible.</p><p>When Smartlook is enabled, it records website interactions to help us understand the visitor journey. Form values, email addresses, phone numbers and IP addresses are excluded from the recording settings.</p><p>When Meta tracking is enabled, Meta receives a signup event, hashed phone number and first name, and available browser and network identifiers to help measure our ads. Meta may use browser cookies for this purpose.</p><p>Signup and activity details are stored with Supabase, our database provider. Please do not submit information about someone else without their permission.</p><p>To request access to or deletion of your information, contact <a href="mailto:hello@welkmeet.com">hello@welkmeet.com</a>.</p></> : <><p>{appName} is in pre-launch. Joining the early list does not guarantee access or a launch date.</p><p>Please provide accurate information and use this website lawfully. The service and its features may change as we build.</p><p>These terms may be updated as {appName} develops.</p></>}<p className="legal-updated">Last updated: December 2026</p></main><Footer /></>;
+  return <><Header legal /><main className="legal-page section-wrap"><p className="eyebrow">{appName.toUpperCase()} / {privacy ? 'PRIVACY' : 'TERMS'}</p><h1>{privacy ? 'Privacy Policy' : 'Terms & Conditions'}</h1>{privacy ? <><p>When you join the early list, we collect your name, WhatsApp number, optional email, emirate, and whether you want to host, so we can manage the list and contact you about {appName}.</p><p>We use FreeIPAPI to suggest your emirate from your IP address. Your browser sends your IP address to FreeIPAPI for this lookup, and we save the suggested emirate alongside your choice.</p><p>We store page visits, IP addresses, campaign tags and a session identifier to understand traffic. We also record interactions with the host checkbox and sharing buttons and link them to your signup when possible.</p><p>When Smartlook is enabled, it records website interactions to help us understand the visitor journey. Form values, email addresses, phone numbers and IP addresses are excluded from the recording settings.</p><p>When Meta tracking is enabled, Meta receives a signup event, hashed phone number and first name, and available browser and network identifiers to help measure our ads. Meta may use browser cookies for this purpose.</p><p>We use the TikTok Pixel to measure our TikTok ads. TikTok receives page views and a signup event, along with browser and network identifiers such as your IP address and device information. TikTok may use browser cookies for this purpose. Your name, phone number and email are not sent to TikTok.</p><p>Signup and activity details are stored with Supabase, our database provider. Please do not submit information about someone else without their permission.</p><p>To request access to or deletion of your information, contact <a href="mailto:hello@welkmeet.com">hello@welkmeet.com</a>.</p></> : <><p>{appName} is in pre-launch. Joining the early list does not guarantee access or a launch date.</p><p>Please provide accurate information and use this website lawfully. The service and its features may change as we build.</p><p>These terms may be updated as {appName} develops.</p></>}<p className="legal-updated">Last updated: December 2026</p></main><Footer /></>;
 }
 
 function App() {
