@@ -103,6 +103,17 @@ h1,h2,h3,p{margin-top:0}
 .success-message{padding:20px 0 10px}
 .success-eyes{width:80px;height:65px;object-fit:contain}
 .success-message p{line-height:1.6;margin:12px 0}
+.list-position{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px}
+.founding-spot{position:relative;background-color:#f8ed55;background-image:radial-gradient(rgba(32,37,31,.14) 1.5px,transparent 1.5px);background-size:10px 10px;border:3px solid #20251f;box-shadow:6px 6px 0 #20251f;padding:26px 20px 20px;margin:30px 0 24px;transform:rotate(-1.2deg)}
+.founding-tag{position:absolute;top:-15px;left:16px;background:#20251f;color:#f8ed55;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:12px;letter-spacing:.12em;padding:5px 10px;transform:rotate(-3deg)}
+.founding-spot h4{font-family:'Space Grotesk',sans-serif;font-size:24px;line-height:1.1;margin:0;text-transform:uppercase;letter-spacing:-.01em}
+.success-message .founding-spot p{margin:10px 0 0;background:#fff;border:2px solid #20251f;padding:10px 12px;line-height:1.5}
+.success-message .founding-spot .spots-left{display:inline-flex;align-items:center;gap:10px;margin-top:16px;background:#8fd3f4;color:#20251f;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;text-transform:uppercase;padding:8px 16px;border:3px solid #20251f;box-shadow:4px 4px 0 #20251f;transform:rotate(2deg)}
+.spots-left strong{font-size:34px;line-height:1;color:#fff;-webkit-text-stroke:1.5px #20251f;paint-order:stroke fill;text-shadow:2px 2px 0 #20251f}
+.position-sticker{display:inline-block;margin:0 6px;padding:4px 12px 6px;background:#e77664;border:3px solid #20251f;box-shadow:4px 4px 0 #20251f;font-size:26px;line-height:1;color:#fff;-webkit-text-stroke:1.5px #20251f;paint-order:stroke fill;text-shadow:2px 2px 0 #20251f;transform:rotate(-5deg);vertical-align:middle}
+.marked{font-weight:700;color:#1f6fd1;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}
+.community-join{margin:24px 0}
+.community-join .community-note{font-size:13px;color:#626960;margin:8px 0 0}
 .share-actions{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
 .share-icon{width:20px;height:20px;vertical-align:middle;margin-right:8px}
 .copy-message{font-size:13px;font-weight:700}

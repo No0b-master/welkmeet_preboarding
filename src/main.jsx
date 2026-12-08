@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { WelkAccordion, WelkButton, WelkCheckBox, WelkDropDown, WelkInput } from '@welkui/react';
-import { Copy, Mail } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { FaFacebookF, FaInstagram, FaLinkedinIn, FaTiktok, FaWhatsapp } from 'react-icons/fa';
 import { FaXTwitter } from 'react-icons/fa6';
 import Smartlook from 'smartlook-client';
@@ -14,7 +14,6 @@ import newFriends from '../assets/graphics/New friends.webp';
 import goodCompany from '../assets/graphics/Good Company.webp';
 import yourKindOfFun from '../assets/graphics/Your Kind of fun.webp';
 import womenOnly from '../assets/graphics/Women Only.webp';
-import whatsappIcon from '../assets/icons/whatsapp.png';
 import { countries, formatPhone } from './phone.js';
 import { isDuplicateSignup, isNewSignup, isSignupFunctionAvailable } from './signup.js';
 import { trackTikTokLead, trackTikTokPage } from './tiktok.js';
@@ -32,6 +31,8 @@ const verificationDetails = import.meta.env.VITE_VERIFICATION_DETAILS?.trim();
 const meetupMin = import.meta.env.VITE_MEETUP_MIN?.trim();
 const meetupMax = import.meta.env.VITE_MEETUP_MAX?.trim();
 const existingSignupCount = 317;
+const foundingRound = 500;
+const foundingGroupUrl = 'https://chat.whatsapp.com/LjH9OOSHVfe2BO7xwGtuGx';
 if (metaPixelId && /^\d+$/.test(metaPixelId) && currentPage(window.location, import.meta.env.BASE_URL) !== 'dashboard') {
   const pixel = window.fbq = function (...args) {
     if (pixel.callMethod) pixel.callMethod(...args);
@@ -140,7 +141,6 @@ function SignupForm({ count, refreshCount }) {
   const [countryCode, setCountryCode] = useState('AE');
   const countryEdited = useRef(false);
   const [signup, setSignup] = useState(null);
-  const [copyMessage, setCopyMessage] = useState('');
   const [leadTrackingId] = useState(() => crypto.randomUUID());
   const submissionPending = useRef(false);
 
@@ -259,21 +259,26 @@ function SignupForm({ count, refreshCount }) {
   }
 
   if (status === 'success') {
-    const shareUrl = 'https://welkmeet.com/';
-    const shareMessage = `Hi all! 👋\n\nAnyone new-ish here and looking to meet people?\n\n${appName} is launching small, verified meetups near home: coffee, walks and game nights. ☕\nThere are women-only circles too.\n\nIt's free to join:\n${shareUrl}`;
-    const whatsappUrl = new URL('https://api.whatsapp.com/send');
-    whatsappUrl.searchParams.set('text', shareMessage);
+    // count is refreshed after signup, so it already includes this person
+    const foundingCap = count !== null ? Math.ceil(count / foundingRound) * foundingRound : null;
+    const spotsLeft = foundingCap !== null ? foundingCap - count : null;
     return (
       <div className="success-message" role="status">
         <img className="success-eyes" src={logo} alt="" />
-        <h3>You&apos;re in, {signup.firstName} 👀</h3>
-        {count !== null && <p>You&apos;re one of {count.toLocaleString()} people waiting to meet their people.</p>}
-        <p>Know a group that would love this? Share it with your building, office or community chat.</p>
-        <div className="share-actions">
-          <WelkButton onClick={() => { trackActivity({ kind: 'event', lead_tracking_id: leadTrackingId, event_type: 'whatsapp_share' }); window.open(whatsappUrl.toString(), '_blank', 'noopener,noreferrer'); }}><img className="share-icon" src={whatsappIcon} alt="" aria-hidden="true" />Share on WhatsApp</WelkButton>
-          <WelkButton onClick={async () => { trackActivity({ kind: 'event', lead_tracking_id: leadTrackingId, event_type: 'copy_message' }); try { await navigator.clipboard.writeText(shareMessage); setCopyMessage('Message copied.'); } catch { setCopyMessage('Could not copy the message.'); } }}><Copy className="share-icon" aria-hidden="true" />Copy message</WelkButton>
+        <h3>You&apos;re in, {signup.firstName}!</h3>
+        {count !== null && <p className="list-position">You&apos;re <span className="position-sticker">#{count.toLocaleString()}</span> on the {appName} list.</p>}
+        {foundingCap !== null && (
+          <div className="founding-spot">
+            <span className="founding-tag">FOUNDER</span>
+            <h4>You&apos;ve got a founding spot.</h4>
+            <p>The first <span className="marked">{foundingCap.toLocaleString()}</span> get first invites to pre-launch meetups, hangs and games, plus early access to the app and a free subscription.</p>
+            <p className="spots-left">{spotsLeft > 0 ? <><strong>{spotsLeft.toLocaleString()}</strong> founding {spotsLeft === 1 ? 'spot' : 'spots'} left</> : 'You took the last founding spot.'}</p>
+          </div>
+        )}
+        <div className="community-join">
+          <WelkButton className="community-button" onClick={() => window.open(foundingGroupUrl, '_blank', 'noopener,noreferrer')}><FaWhatsapp className="share-icon" aria-hidden="true" />Join the founding crew <span aria-hidden="true">↗</span></WelkButton>
+          <p className="community-note">Opens WhatsApp. Join the early founding members group.</p>
         </div>
-        {copyMessage && <p className="copy-message">{copyMessage}</p>}
         {signup.wantsToHost && <p>Thanks for wanting to host! We&apos;ll message you on WhatsApp{hostResponseHours && /^\d+$/.test(hostResponseHours) ? ` within ${hostResponseHours} hours` : ''}.</p>}
       </div>
     );
