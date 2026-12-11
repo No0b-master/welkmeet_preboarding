@@ -32,7 +32,7 @@ const meetupMin = import.meta.env.VITE_MEETUP_MIN?.trim();
 const meetupMax = import.meta.env.VITE_MEETUP_MAX?.trim();
 const existingSignupCount = 317;
 const foundingRound = 500;
-const foundingGroupUrl = 'https://chat.whatsapp.com/LjH9OOSHVfe2BO7xwGtuGx';
+const foundingGroupUrl = 'https://chat.whatsapp.com/GwM8j8CivcgK5YUYTP1Dam';
 if (metaPixelId && /^\d+$/.test(metaPixelId) && currentPage(window.location, import.meta.env.BASE_URL) !== 'dashboard') {
   const pixel = window.fbq = function (...args) {
     if (pixel.callMethod) pixel.callMethod(...args);
