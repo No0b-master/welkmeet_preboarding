@@ -33,22 +33,6 @@ const meetupMax = import.meta.env.VITE_MEETUP_MAX?.trim();
 const existingSignupCount = 317;
 const foundingRound = 500;
 const foundingGroupUrl = 'https://chat.whatsapp.com/GwM8j8CivcgK5YUYTP1Dam';
-if (metaPixelId && /^\d+$/.test(metaPixelId) && currentPage(window.location, import.meta.env.BASE_URL) !== 'dashboard') {
-  const pixel = window.fbq = function (...args) {
-    if (pixel.callMethod) pixel.callMethod(...args);
-    else pixel.queue.push(args);
-  };
-  if (!window._fbq) window._fbq = pixel;
-  pixel.push = pixel;
-  pixel.loaded = true;
-  pixel.version = '2.0';
-  pixel.queue = [];
-  const script = document.createElement('script');
-  script.async = true;
-  script.src = 'https://connect.facebook.net/en_US/fbevents.js';
-  document.head.appendChild(script);
-  pixel('init', metaPixelId);
-}
 document.title = `${appName} | Your people are out there`;
 document.querySelector('meta[name="description"]').content = `${appName} is where new friendships, meetups, and good times come together in the UAE. Join the early list.`;
 document.querySelector('link[rel="icon"]').href = favicon;
@@ -474,6 +458,7 @@ function LegalPage({ type }) {
 
 function App() {
   const [page, setPage] = useState(() => currentPage(window.location, import.meta.env.BASE_URL));
+  const firstMetaPage = useRef(true);
 
   useEffect(() => {
     function updatePage() {
@@ -493,6 +478,11 @@ function App() {
   useEffect(() => {
     trackTikTokPage(page);
     if (page === 'dashboard') return;
+    // index.html already sends the first PageView
+    if (!firstMetaPage.current) {
+      try { window.fbq?.('track', 'PageView'); } catch { console.error('Meta page-view delivery failed'); }
+    }
+    firstMetaPage.current = false;
     const pagePath = window.location.pathname;
     trackActivity({ kind: 'visit', page_path: pagePath, ...attribution });
     if (smartlookKey) {
