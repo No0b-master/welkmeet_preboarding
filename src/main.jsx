@@ -496,6 +496,18 @@ function App() {
     }
   }, [page]);
 
+  useEffect(() => {
+    if (page === 'dashboard') return;
+    // Meta has no standard scroll event, so this is a custom one, sent once per page view
+    function handleScroll() {
+      if (window.scrollY <= 0) return;
+      window.removeEventListener('scroll', handleScroll);
+      try { window.fbq?.('trackCustom', 'ScrollView', { page_path: window.location.pathname }); } catch { console.error('Meta scroll event delivery failed'); }
+    }
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [page]);
+
   if (page === 'dashboard') return <Dashboard client={supabase} appName={appName} />;
   return page === 'privacy' || page === 'terms' ? <LegalPage type={page} /> : <LandingPage />;
 }
