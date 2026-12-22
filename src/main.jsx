@@ -287,7 +287,7 @@ function SignupForm({ count, refreshCount }) {
       <WelkCheckBox label="I want to host meetups" name="wants_to_host" onChange={(event) => trackActivity({ kind: 'event', lead_tracking_id: leadTrackingId, event_type: event.target.checked ? 'host_checked' : 'host_unchecked' })} />
       {message && <p className="form-error" role="alert">{message}</p>}
       <WelkButton className="submit-button" type="submit" disabled={status === 'loading'}>
-        {status === 'loading' ? 'Adding you...' : 'Count me in'} <span aria-hidden="true">↗</span>
+        {status === 'loading' ? 'Adding you...' : 'Join the Waitlist'} <span aria-hidden="true">↗</span>
       </WelkButton>
       <p className="form-note">By joining, you agree to our <a href={pageUrl('privacy', import.meta.env.BASE_URL)}>Privacy Policy</a> and <a href={pageUrl('terms', import.meta.env.BASE_URL)}>Terms</a>, and to hear from us on WhatsApp.</p>
     </form>
