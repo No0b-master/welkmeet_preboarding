@@ -9,6 +9,8 @@
 
 Signups will show an unavailable message until the Supabase environment variables are configured. Check entries in the Supabase dashboard with an authorized account. The browser requests an approximate location from FreeIPAPI to suggest an emirate; visitors can change it, and can select one manually if the lookup fails.
 
+The standalone `/delete-account` page explains how to request deletion in the signed-in app through Settings > Account > Delete Account. It describes the 2-3 working day deletion period and cancellation if the user signs in before deletion completes. It is not linked from site navigation and does not submit deletion requests itself.
+
 For an existing waitlist, run `supabase/migrate_v3.sql` in the Supabase SQL editor before deploying. It adds the original IP-based emirate guess, host preference, and a public count-only function. The displayed count includes 317 existing signups outside the database in addition to the database rows. Adjust the offset if those signups are imported to avoid counting them twice. If you have not yet applied the phone and UTM migrations, run them first. New projects using `supabase/schema.sql` already include these fields and the count function.
 
 ## Leads dashboard

@@ -1,4 +1,4 @@
-const pages = ['dashboard', 'privacy', 'terms'];
+const pages = ['dashboard', 'privacy', 'terms', 'delete-account'];
 
 export function pageUrl(page, basePath = '/') {
   return `${basePath.replace(/\/*$/, '/')}${page}`;

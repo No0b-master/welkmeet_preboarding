@@ -456,9 +456,32 @@ function LegalPage({ type }) {
   return <><Header legal /><main className="legal-page section-wrap"><p className="eyebrow">{appName.toUpperCase()} / {privacy ? 'PRIVACY' : 'TERMS'}</p><h1>{privacy ? 'Privacy Policy' : 'Terms & Conditions'}</h1>{privacy ? <><p>When you join the early list, we collect your name, WhatsApp number, optional email, emirate, and whether you want to host, so we can manage the list and contact you about {appName}.</p><p>We use FreeIPAPI to suggest your emirate from your IP address. Your browser sends your IP address to FreeIPAPI for this lookup, and we save the suggested emirate alongside your choice.</p><p>We store page visits, IP addresses, campaign tags and a session identifier to understand traffic. We also record interactions with the host checkbox and sharing buttons and link them to your signup when possible.</p><p>When Smartlook is enabled, it records website interactions to help us understand the visitor journey. Form values, email addresses, phone numbers and IP addresses are excluded from the recording settings.</p><p>When Meta tracking is enabled, Meta receives a signup event, hashed phone number and first name, and available browser and network identifiers to help measure our ads. Meta may use browser cookies for this purpose.</p><p>We use the TikTok Pixel to measure our TikTok ads. TikTok receives page views and a signup event, along with browser and network identifiers such as your IP address and device information. TikTok may use browser cookies for this purpose. Your name, phone number and email are not sent to TikTok.</p><p>We use the Reddit Pixel to measure our Reddit ads. Reddit receives page visits and a signup event, along with browser and network identifiers. Reddit may use browser cookies for this purpose. Your name, phone number and email are not sent to Reddit.</p><p>Signup and activity details are stored with Supabase, our database provider. Please do not submit information about someone else without their permission.</p><p>To request access to or deletion of your information, contact <a href="mailto:hello@welkmeet.com">hello@welkmeet.com</a>.</p></> : <><p>{appName} is in pre-launch. Joining the early list does not guarantee access or a launch date.</p><p>Please provide accurate information and use this website lawfully. The service and its features may change as we build.</p><p>These terms may be updated as {appName} develops.</p></>}<p className="legal-updated">Last updated: December 2026</p></main><Footer /></>;
 }
 
+function DeleteAccountPage() {
+  return (
+    <main className="legal-page section-wrap">
+      <p className="eyebrow">{appName.toUpperCase()} / ACCOUNT DELETION</p>
+      <h1>Delete your account</h1>
+      <p>At {appName}, we value your privacy and respect your control over your personal data.</p>
+      <h2>How to request account deletion</h2>
+      <p>While signed in to the {appName} app, go to <strong>Settings &rarr; Account &rarr; Delete Account</strong> and follow the instructions to submit your request.</p>
+      <h2>What happens next</h2>
+      <p>Your account and its associated data will be deleted within <strong>2-3 working days</strong>. Once deletion is complete, you will no longer be able to sign in to that account.</p>
+      <h2>Signing in cancels your request</h2>
+      <p>If you sign in again before deletion is complete, your account deletion request will be cancelled. If you still want to delete your account, you will need to submit a new request from Settings &rarr; Account &rarr; Delete Account.</p>
+    </main>
+  );
+}
+
 function App() {
   const [page, setPage] = useState(() => currentPage(window.location, import.meta.env.BASE_URL));
   const firstMetaPage = useRef(true);
+
+  useEffect(() => {
+    document.title = page === 'delete-account' ? `Delete your account | ${appName}` : `${appName} | Your people are out there`;
+    document.querySelector('meta[name="description"]').content = page === 'delete-account'
+      ? `Learn how to request deletion of your ${appName} account and associated data from within the app.`
+      : `${appName} is where new friendships, meetups, and good times come together in the UAE. Join the early list.`;
+  }, [page]);
 
   useEffect(() => {
     function updatePage() {
@@ -509,6 +532,7 @@ function App() {
   }, [page]);
 
   if (page === 'dashboard') return <Dashboard client={supabase} appName={appName} />;
+  if (page === 'delete-account') return <DeleteAccountPage />;
   return page === 'privacy' || page === 'terms' ? <LegalPage type={page} /> : <LandingPage />;
 }
 

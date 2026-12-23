@@ -17,3 +17,9 @@ test('converts legacy hash routes while retaining query parameters', () => {
   assert.equal(destination, '/welkmeet/dashboard?utm_source=test');
   assert.equal(currentPage({ pathname: '/', hash: '#dashboard' }), 'dashboard');
 });
+
+test('resolves the standalone account deletion route', () => {
+  assert.equal(currentPage({ pathname: '/delete-account', hash: '' }), 'delete-account');
+  assert.equal(currentPage({ pathname: '/delete-account/', hash: '' }), 'delete-account');
+  assert.equal(currentPage({ pathname: '/welkmeet/delete-account', hash: '' }, '/welkmeet/'), 'delete-account');
+});

@@ -10,7 +10,7 @@ function staticRoutePages() {
     configResolved(config) { outputDirectory = resolve(config.root, config.build.outDir); },
     async closeBundle() {
       const html = await readFile(resolve(outputDirectory, 'index.html'), 'utf8');
-      for (const page of ['dashboard', 'privacy', 'terms']) {
+      for (const page of ['dashboard', 'privacy', 'terms', 'delete-account']) {
         const directory = resolve(outputDirectory, page);
         await mkdir(directory, { recursive: true });
         // The no-JavaScript Meta fallback can't be gated by the script check, so drop it from the private dashboard.
